@@ -13,12 +13,14 @@ public class TWUtil {
     private static int hfp = 0;
     private static int frekans = 9810;
     private int kanal = 0;
+    private static int ses = 24; private static boolean acildi = false;
+    private static boolean geride() { try { return "1".equals(Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, "debug.corolla.sessiz")); } catch (Exception e) { return false; } }
     private final Map<String, Handler> h = new HashMap<>();
     private final Handler saat = new Handler(Looper.getMainLooper());
 
     public TWUtil() {}
     public int open(short[] olay) { return 0; }
-    public TWUtil(int kanal) { if (kanal != 8 && kanal != 1) throw new IllegalArgumentException(); this.kanal = kanal; }
+    public TWUtil(int kanal) { if (kanal != 8 && kanal != 1 && kanal != 16) throw new IllegalArgumentException(); this.kanal = kanal; }
     public int open(short[] olay, int hiz) { return 0; }
     public int start() { return 0; }
     public int stop() { return 0; }
@@ -38,6 +40,7 @@ public class TWUtil {
     public int write(int ne) { if (ne == 8) yolla(30, 9, hfp == 2 ? 3 : 0, null, null); return 0; }
     public int write(int ne, int a) {
         android.util.Log.i("SahteModul", kanal + ":" + ne + "," + a);
+        if (kanal == 1 && ne == 515 && a == 255) { boolean g = geride(); if (!g) acildi = false; radyo(515, ses | (g && !acildi ? 0x80000000 : 0), 0x80000028, null); return 0; }
         if (kanal == 1) {
             if (ne == 1025 && a == 0 || ne == 516) throw new IllegalStateException("yasak komut");
             if (ne == 1025 && a == 255) { radyo(1025, 2, frekans, "TRT FM"); int[] l = {8880, 9500, 9810, 10220}; for (int i = 0; i < l.length; i++) radyo(1026, i, l[i], null); }
@@ -51,6 +54,7 @@ public class TWUtil {
     private void radyo(int ne, int a, int b, Object o) { saat.postDelayed(() -> { for (Handler x : h.values()) x.sendMessage(Message.obtain(x, ne, a, b, o)); }, 30); }
     public int write(int ne, int a, int b) {
         android.util.Log.i("SahteModul", kanal + ":" + ne + "," + a + "," + b);
+        if (kanal == 16 && ne == 515) { if (a == 0 && b == 0) acildi = true; if (a == 1) ses = b; return 0; }
         if (kanal == 1) {
             if (ne == 1025 && a == 0) throw new IllegalStateException("yasak komut");
             if (ne == 1026 && a == 255) { frekans = b; radyo(1025, 2, b, null); }

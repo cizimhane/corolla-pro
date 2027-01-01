@@ -17,12 +17,13 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p cikti
-          gradle --console=plain :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug :app:lintDebug 2>&1 | tee cikti/derleme.txt
+          gradle --console=plain :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug :app:lintDebug :sahte:assembleDebug 2>&1 | tee cikti/derleme.txt
       - name: Ciktilari topla
         if: always()
         run: |
           mkdir -p cikti && echo "${{ github.sha }} ${{ job.status }}" > cikti/durum.txt
           cp app/build/outputs/apk/release/*.apk cikti/imzasiz.apk || true
+          mkdir -p paket && cp app/build/outputs/apk/debug/*.apk paket/ && cp sahte/build/outputs/apk/debug/*.apk paket/sahte-zlink.sahte || true
           cp app/build/reports/lint-results-debug.txt cikti/lint.txt || true
           cp "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/lib/apksigner.jar" cikti/ || true
           python3 - <<'P'
@@ -35,7 +36,7 @@ jobs:
           P
       - uses: actions/upload-artifact@v4
         if: success()
-        with: { name: debug-apk, path: app/build/outputs/apk/debug/*.apk, retention-days: 3 }
+        with: { name: debug-apk, path: paket/*, retention-days: 3 }
       - name: Sonuc dalina yaz
         if: always()
         run: |

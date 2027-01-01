@@ -21,7 +21,7 @@ object Gecis {
 
     private fun tercih(c: Context) = c.getSharedPreferences("tercih", Context.MODE_PRIVATE)
     fun seciliTelefon(c: Context): String? = tercih(c).getString("telefon", null)
-    fun telefonSec(c: Context, adres: String) = tercih(c).edit().putString("telefon", adres).apply()
+    fun telefonSec(c: Context, adres: String) = tercih(c).edit().putString("telefon", adres).remove("sonIz").apply()
     fun telefonlar(c: Context): List<EsliTelefon> = runCatching {
         val a = JSONArray(tercih(c).getString("telefonlar", "[]"))
         (0 until a.length()).map { a.getJSONObject(it).run { EsliTelefon(getString("a"), getString("n")) } }
@@ -33,6 +33,13 @@ object Gecis {
 
     /** Secilen telefon listedeyse o, degilse modulun ilk siradaki telefonu. */
     fun hedef(liste: List<EsliTelefon>, secili: String?): EsliTelefon? = liste.firstOrNull { it.adres == secili } ?: liste.firstOrNull()
+
+    /** Denenecek telefonlar: gercekten en son baglanan, sonra secilen, sonra digerleri. */
+    fun sira(liste: List<EsliTelefon>, sonIz: String?, secili: String?, iz: (String) -> String): List<EsliTelefon> =
+        liste.sortedBy { if (sonIz != null && iz(it.adres) == sonIz) 0 else if (it.adres == secili) 1 else 2 }
+
+    /** Ekran bir telefona baglaninca cagrilir; adresin kendisi degil ozeti saklanir. */
+    fun telefonBaglandi(c: Context, adres: String) { val i = Maske.iz(adres); if (tercih(c).getString("sonIz", null) != i) tercih(c).edit().putString("sonIz", i).apply() }
 
     private fun aramada(c: Context) = (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_RINGTONE }
 
@@ -66,17 +73,24 @@ object Gecis {
         try {
             if (Bekci.wifiAcikMi(c)) { Bekci.wifiAc(c, false); bekle(3_000) { !Bekci.wifiAcikMi(c) } }
             val wifiMs = gecen()
-            if (Karar.kipYanlis(d().zlinkKip)) { bekle(3_000) { d().zlinkOnde }; delay(500); YansitmaYardimci.oynat(c, "carplay") { !Karar.kipYanlis(d().zlinkKip) } }
+            if (Karar.kipYanlis(d().zlinkKip)) {
+                bekle(3_000) { d().zlinkOnde }
+                // Tur degisince ZLink kendini yeniden baslatir; telefon ondan sonra cagrilir.
+                if (YansitmaYardimci.sec(c, false) { !Karar.kipYanlis(d().zlinkKip) }) delay(2_000)
+            }
             // ZLink'in telefonu dinlemeye baslamasi icin kisa sure; kontakta modul zaten kendisi baglanmayi dener.
             bekle(if (kontakta) 5_000 else 1_000) { bulundu() || bagli() }
-            val bilinen = hedef(telefonlar(c), seciliTelefon(c))
+            val adaylar = sira(telefonlar(c), tercih(c).getString("sonIz", null), seciliTelefon(c), Maske::iz)
+            val bilinen = adaylar.firstOrNull()
             while (bilinen != null && deneme < 3 && !bulundu() && !bagli() && gecen() < 60_000) {
                 if (d().geriVites || aramada(c)) { delay(500); continue }
                 deneme++
-                Kayitci.olay("gecis_baglan", "deneme" to deneme, "telefon" to Maske.iz(bilinen.adres), "ms" to gecen())
+                // Ilk telefon yanit vermezse digeri denenir: arabada baska bir iPhone olabilir.
+                val t = adaylar[(deneme - 1) % adaylar.size]
+                Kayitci.olay("gecis_baglan", "deneme" to deneme, "telefon" to Maske.iz(t.adres), "ms" to gecen())
                 // Telefon zaten bagliysa ZLink gormeyebilir; ikinci denemede baglanti tazelenir.
                 if (deneme > 1) { BtModul.sessiz { kes() }; delay(1_000) }
-                if (!BtModul.sessiz { baglan(bilinen.adres) }) break
+                if (!BtModul.sessiz { baglan(t.adres) }) break
                 bekle(if (deneme == 1) 6_500 else 9_000) { bulundu() || bagli() }
             }
             if (bilinen == null && !bulundu() && !bagli()) modul = BtModul.ac()
@@ -109,18 +123,39 @@ object Gecis {
         }
     }
 
-    /** ZLink'i yansitma kipine alir ve Wi-Fi'i acar. Yol bilinmiyorsa secimi kullanici yapar, uygulama ogrenir. */
+    /**
+     * iPhone ekranini yansitma: Wi-Fi acilir (CarPlay birakir), ZLink yansitmaya alinir ve iPhone'da
+     * yapilacak tek adim ekranda yazar. Goruntu gelince ya da dokununca yazi kalkar.
+     */
     fun yansit(c: Context, k: CoroutineScope) {
         is_?.cancel()
         is_ = k.launch {
-            Durum.ekran { copy(yansitma = true, gecis = null, gecisOlmadi = false, hata = null) }
-            fun yansitmada() = Karar.kipYanlis(Durum.akis.value.zlinkKip)
-            for (i in 1..30) { if (Durum.akis.value.zlinkOnde) break; delay(100) }
-            delay(500)
-            val kendi = yansitmada() || YansitmaYardimci.oynat(c, "mirror") { yansitmada() }
-            for (i in 1..600) { if (yansitmada() || !Durum.akis.value.yansitma) break; delay(100) }
-            val wifi = yansitmada() && Durum.akis.value.yansitma && Internet.wifiAc(c)
-            Kayitci.olay("yansit", "kendi" to kendi, "kip" to Durum.akis.value.zlinkKip, "wifi" to wifi)
+            val t0 = SystemClock.elapsedRealtime()
+            fun d() = Durum.akis.value
+            fun kipte() = Karar.kipYanlis(d().zlinkKip)
+            fun rehber(s: String?) = Durum.ekran { copy(rehber = s) }
+            suspend fun bekle(ms: Long, f: () -> Boolean): Boolean { var g = 0L; while (g < ms) { if (f()) return true; delay(100); g += 100 }; return f() }
+            Durum.ekran { copy(yansitma = true, yansiyor = false, gecis = null, gecisOlmadi = false, hata = null, yayinAdi = if (kipte()) yayinAdi else null) }
+            try {
+                rehber("Yansıtma hazırlanıyor")
+                val wifi = Internet.wifiAc(c)
+                bekle(4_000) { d().kontaklar.lastOrNull()?.bagli != true }
+                Bekci.ac(c, ZLINK)
+                bekle(3_000) { d().zlinkOnde }
+                delay(600)
+                val secildi = YansitmaYardimci.sec(c, true) { kipte() }
+                if (!secildi) {
+                    rehber("ZLink'te ortadaki ok simgesine, sonra MIRROR'a dokun.")
+                    bekle(60_000) { kipte() || !d().yansitma }
+                }
+                if (!Internet.varMi(c)) {
+                    rehber("iPhone'da Kişisel Erişim Noktası sayfasını aç ya da kabloyu tak.")
+                    bekle(90_000) { Internet.varMi(c) || d().yansiyor || !d().yansitma || (d().usbBagli) }
+                }
+                if (!d().yansiyor && d().yansitma) rehber("iPhone'da Denetim Merkezi'ni aç, Ekran Yansıtma'ya dokun, ${d().yayinAdi?.let { "“$it”" } ?: "araç ekranının adını"} seç. Kabloda yalnızca Güven'e dokun.")
+                val geldi = bekle(120_000) { d().yansiyor || !d().yansitma || d().rehber == null } && d().yansiyor
+                Kayitci.olay("yansit", "secildi" to secildi, "wifi" to wifi, "internet" to Internet.varMi(c), "adBilinen" to (d().yayinAdi != null), "geldi" to geldi, "ms" to SystemClock.elapsedRealtime() - t0)
+            } finally { rehber(null) }
         }
     }
 

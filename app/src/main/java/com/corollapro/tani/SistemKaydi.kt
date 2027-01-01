@@ -42,6 +42,9 @@ class SistemKaydi(
                 if ("wm_set_resumed_activity" in s && yeni(s, simdi)) onde.find(s)?.let { onPlan(it.groupValues[1]) }
                 // Bu yayin yalnizca ZLink'e gittigi icin kayittan izlenir.
                 if ("ACKCAR_ST" in s && yeni(s, simdi)) geri("BACKCAR_START" in s)
+                // iPhone'un Ekran Yansitma listesinde gorecegi ad ve en son baglanan telefon; ikisi de yalnizca cihazda kalir.
+                if ("advertiser name" in s) s.substringAfter("advertiser name").trimStart(' ', ':').trim().take(40).takeIf { it.isNotEmpty() }?.let { ad -> Durum.ekran { copy(yayinAdi = ad) } }
+                if ("send_hfp_connect_status" in s) baglanan.find(s)?.let { Gecis.telefonBaglandi(c, it.groupValues[1]) }
                 if ("am_crash" in s && yeni(s, simdi)) coken.find(s)?.let { cokme(it.groupValues[1]) }
                 // Servis baslamadan onceki CarPlay durumunu gecmisten tamamla.
                 if ("AppEventsBroadcastSender" in s && "phoneMode=" in s) an(s)?.takeIf { it < basladi }?.let { t ->
@@ -69,6 +72,7 @@ class SistemKaydi(
 
     companion object {
         fun izinVar(c: Context) = c.checkSelfPermission(Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED
+        private val baglanan = Regex("""connect\(1\) addr\(([0-9A-Fa-f:]{12,17})\)""")
         private val coken = Regex("""am_crash\s*:\s*\[\d+,\d+,([\w.]+)""")
         private val onde = Regex("""wm_set_resumed_activity:\s*\[\d+,([\w.]+)/""")
         /** Isimize yaramayan ya da kisi bilgisi tasiyabilen satirlar. */

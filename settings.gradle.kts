@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "CorollaPro"
-include(":app")
+include(":app", ":sahte")

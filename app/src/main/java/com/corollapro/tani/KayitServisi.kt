@@ -64,8 +64,10 @@ class KayitServisi : Service() {
     private val geri = GeriVites { geriDegisti(it, "denetleyici") }
 
     private fun geriDegisti(geride: Boolean, kaynak: String) {
-        if (Durum.akis.value.geriVites != geride) Kayitci.olay("geri_vites", "geride" to geride, "kaynak" to kaynak)
+        if (Durum.akis.value.geriVites == geride) return
+        Kayitci.olay("geri_vites", "geride" to geride, "kaynak" to kaynak)
         Durum.ekran { copy(geriVites = geride) }
+        Ses.geriVites(this, kapsam, geride)
     }
     private val gonderici by lazy { Gonderici(this, (application as TaniUygulamasi).gitHub) }
     private var kuruldu = false
@@ -106,6 +108,7 @@ class KayitServisi : Service() {
         Bekci.pencereleriUygula(this)
         agiDinle(); yayinlariDinle()
         geri.basla()
+        Ses.basla()
         perde.basla(kapsam)
         kapsam.launch(Dispatchers.IO) {
             // Kontagin ilk saniyeleri CarPlay'in; agir isler sonra baslar.
@@ -184,20 +187,20 @@ class KayitServisi : Service() {
         dinle(ZLINK, "$ZLINK.action.STATUS", "zjinnova.android.intent.action.ZLINK_STATUS") { i ->
             Kayitci.olay("zlink_yayin", "eylem" to i.action, "ekler" to ekler(i))
             val d = i.extras?.keySet().orEmpty().mapNotNull { k -> i.extras?.get(k)?.toString() }
-            val oncekiKip = Durum.akis.value.zlinkKip
             i.getStringExtra("phoneMode")?.takeIf { it.isNotBlank() }?.let { Durum.kip(this, it) }
             when (i.getStringExtra("status")) {
                 "MAIN_AUDIO_START" -> { Durum.ekran { copy(zlinkSes = true) }; Radyo.baskaSes() }
                 "MAIN_AUDIO_STOP" -> Durum.ekran { copy(zlinkSes = false) }
-                "LINK_TYPE_CHANGE" -> i.getStringExtra("phoneMode")?.let { k ->
-                    val yeni = if (k.startsWith("mirror")) "mirror" else if (k.startsWith("carplay") && oncekiKip?.startsWith("mirror") == true) "carplay" else null
-                    if (yeni != null) YansitmaYardimci.secildi(this, yeni)
-                }
                 "PHONE_CALL_ON", "PHONE_RING_ON" -> Durum.ekran { copy(arama = true) }
                 "PHONE_CALL_OFF", "PHONE_RING_OFF", "DISCONNECT" -> Durum.ekran { copy(arama = false, zlinkSes = if (i.getStringExtra("status") == "DISCONNECT") false else zlinkSes) }
             }
             if ("ACTION_ZJ_PHONEFOUND" in d) Durum.ekran { copy(telefonBulunduMs = SystemClock.elapsedRealtime()) }
-            KontakDefteri.zlinkDurumu(d)?.let { b -> Durum.degistir(this) { carplay(b, it, "yayin") } }
+            val yansitma = Karar.kipYanlis(Durum.akis.value.zlinkKip)
+            KontakDefteri.zlinkDurumu(d)?.let { b ->
+                // Yansitma baglantisi CarPlay sayilmaz.
+                if (yansitma && b) Durum.ekran { copy(yansiyor = true) }
+                else { Durum.ekran { copy(yansiyor = false) }; Durum.degistir(this) { carplay(b, it, "yayin") } }
+            }
         }
         dinle(Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_SHUTDOWN, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED) {
             Kayitci.olay("guc", "eylem" to it.action); Durum.nabiz(this)
@@ -226,6 +229,7 @@ class KayitServisi : Service() {
             if (telefon && i.action == BluetoothDevice.ACTION_ACL_CONNECTED) Durum.degistir(this) { telefon(it) }
         }
         dinle("android.hardware.usb.action.USB_DEVICE_ATTACHED", "android.hardware.usb.action.USB_DEVICE_DETACHED", "android.hardware.usb.action.USB_STATE") {
+            if (it.action!!.endsWith("TACHED")) Durum.ekran { copy(usbBagli = it.action!!.endsWith("ATTACHED") && !it.action!!.endsWith("DETACHED")) }
             Kayitci.olay("usb", "eylem" to it.action?.substringAfterLast('.'), "bagli" to it.getBooleanExtra("connected", false))
         }
         val paketler = IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addDataScheme("package") }
@@ -313,7 +317,7 @@ class KayitServisi : Service() {
     override fun onDestroy() {
         baglar.forEach { runCatching { unregisterReceiver(it) } }
         agDinleyici?.let { runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
-        sistem.durdur(); kapsam.cancel(); geri.dur(); perde.bitir()
+        sistem.durdur(); kapsam.cancel(); geri.dur(); Ses.dur(); perde.bitir()
         Durum.ekran { copy(servis = false) }
         super.onDestroy()
     }

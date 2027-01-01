@@ -60,6 +60,9 @@ class AnaSayfa : ComponentActivity() {
     private var sayfa by mutableStateOf(Sayfa.EV)
     private var tema by mutableStateOf(Tema.STUDYO)
     private var bildiri by mutableStateOf<String?>(null)
+    private var izinSurum by mutableStateOf(0)
+    private var izinSonrasi = Sayfa.EV
+    private var izinGecildi = false
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -71,7 +74,10 @@ class AnaSayfa : ComponentActivity() {
         })
         val islem = Islem(
             carplay = ::carplay,
-            internet = { KayitServisi.baslat(this, "elle", KayitServisi.INTERNET) },
+            internet = { if (Internet.izinlerTamam(this) || izinGecildi) { sayfa = Sayfa.EV; KayitServisi.baslat(this, "elle", KayitServisi.INTERNET) } else izinSayfasi(Sayfa.EV) },
+            izinAyar = { Izinler.ayarYazmaAc(this) },
+            izinYardimci = { if (!YansitmaYardimci.onayla(this)) Izinler.erisilebilirlikAc(this); izinSurum++ },
+            izinBitti = { izinGecildi = true; sayfa = Sayfa.EV; KayitServisi.baslat(this, "elle", if (izinSonrasi == Sayfa.YANSIT) KayitServisi.YANSIT else KayitServisi.INTERNET) },
             tus = ::medyaTusu, radyoSayfa = { f -> f(this) },
             radyo = { sayfa = Sayfa.RADYO; if (Radyo.hal.value.acik) Radyo.tazele(this) else Radyo.ac(this) },
             bluetooth = { ac("com.tw.bt", "Bluetooth uygulaması bulunamadı.") },
@@ -79,13 +85,7 @@ class AnaSayfa : ComponentActivity() {
             tani = { startActivity(Intent(this, AnaEkran::class.java)) },
             sayfa = { sayfa = it; if (it == Sayfa.GORUNUM) KayitServisi.baslat(this, "elle", KayitServisi.TELEFONLAR) },
             uygulama = { ac(it, "Uygulama açılamadı."); sayfa = Sayfa.EV },
-            yansit = { basla ->
-                // Yol ogrenildiyse tek dokunus yeter; ogrenilmediyse once aciklama sayfasi gelir.
-                if (basla || YansitmaYardimci.hazir(this) || Karar.kipYanlis(Durum.akis.value.zlinkKip)) {
-                    if (basla && !YansitmaYardimci.ac(this)) Izinler.erisilebilirlikAc(this)
-                    else { sayfa = Sayfa.EV; ac(ZLINK, "ZLink bu ekranda bulunamadı."); KayitServisi.baslat(this, "elle", KayitServisi.YANSIT) }
-                } else sayfa = Sayfa.YANSIT
-            },
+            yansit = { zorla -> if (zorla || Internet.izinlerTamam(this)) { sayfa = Sayfa.EV; KayitServisi.baslat(this, "elle", KayitServisi.YANSIT) } else izinSayfasi(Sayfa.YANSIT) },
             uyari = { u ->
                 when (u) {
                     Uyari.KIP -> ac(ZLINK, "ZLink bu ekranda bulunamadı.")
@@ -99,13 +99,15 @@ class AnaSayfa : ComponentActivity() {
         )
         setContent {
             val d by Durum.akis.collectAsState()
-            SabitOlcek { AnaSayfaEkrani(d, tema, sayfa, bildiri, islem) }
+            SabitOlcek { AnaSayfaEkrani(d, tema, sayfa, bildiri, izinSurum, islem) }
             LaunchedEffect(onde, d.kontaklar.lastOrNull()?.no, d.geriVites) {
                 if (onde && Izinler.anaEkranMi(this@AnaSayfa)) { delay(700); Bekci.carplayBaslat(this@AnaSayfa, Durum.akis.value) }
             }
             LaunchedEffect(bildiri) { if (bildiri != null) { delay(4000); bildiri = null } }
         }
     }
+
+    private fun izinSayfasi(sonra: Sayfa) { izinSonrasi = sonra; sayfa = Sayfa.IZIN }
 
     /** ZLink'i one getirir; bagli degilse Wi-Fi'i kapatip telefonu da baglar. */
     private fun carplay() {
@@ -114,7 +116,7 @@ class AnaSayfa : ComponentActivity() {
         if (Durum.akis.value.kontaklar.lastOrNull()?.bagli != true) KayitServisi.baslat(this, "elle", KayitServisi.CARPLAY)
     }
 
-    override fun onResume() { super.onResume(); onde = true }
+    override fun onResume() { super.onResume(); onde = true; izinSurum++ }
     override fun onPause() { onde = false; super.onPause() }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); sayfa = Sayfa.EV }
@@ -203,10 +205,10 @@ internal enum class Tema(val ad: String, val geceSahne: Int, val gunduzSahne: In
     }
 }
 
-internal enum class Sayfa { EV, UYGULAMALAR, YANSIT, GORUNUM, RADYO }
+internal enum class Sayfa { EV, UYGULAMALAR, YANSIT, GORUNUM, RADYO, IZIN }
 
 internal class Islem(
-    val carplay: () -> Unit, val internet: () -> Unit, val tus: (Int) -> Unit, val radyo: () -> Unit, val bluetooth: () -> Unit, val ayarlar: () -> Unit, val tani: () -> Unit,
+    val carplay: () -> Unit, val internet: () -> Unit, val izinAyar: () -> Unit, val izinYardimci: () -> Unit, val izinBitti: () -> Unit, val tus: (Int) -> Unit, val radyo: () -> Unit, val bluetooth: () -> Unit, val ayarlar: () -> Unit, val tani: () -> Unit,
     val radyoSayfa: ((Context) -> Unit) -> Unit, val sayfa: (Sayfa) -> Unit, val uygulama: (String) -> Unit, val yansit: (Boolean) -> Unit, val uyari: (Uyari) -> Unit, val tema: (Tema) -> Unit, val telefon: (String) -> Unit,
 )
 
@@ -214,7 +216,7 @@ internal class Islem(
 private fun Simge(r: Int, renk: Color, boy: Int = 32) = Image(painterResource(r), null, Modifier.size(boy.dp), colorFilter = ColorFilter.tint(renk))
 
 @Composable
-internal fun AnaSayfaEkrani(d: Durum.Ekran, tema: Tema, sayfa: Sayfa, bildiri: String?, i: Islem) {
+internal fun AnaSayfaEkrani(d: Durum.Ekran, tema: Tema, sayfa: Sayfa, bildiri: String?, izinSurum: Int, i: Islem) {
     var simdi by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { simdi = System.currentTimeMillis(); delay(1000 - simdi % 1000 + 5) } }
     val dakika = simdi / 60_000
@@ -240,7 +242,7 @@ internal fun AnaSayfaEkrani(d: Durum.Ekran, tema: Tema, sayfa: Sayfa, bildiri: S
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     when (sayfa) {
                         Sayfa.UYGULAMALAR -> Cekmece(r, i.uygulama)
-                        Sayfa.YANSIT -> Yansit(r, i.yansit)
+                        Sayfa.YANSIT, Sayfa.IZIN -> IzinSayfasi(r, izinSurum, i)
                         Sayfa.RADYO -> RadyoSayfasi(tema.gece, i)
                         Sayfa.GORUNUM -> Gorunum(r, tema, gunduz, d.telefonSurum, i)
                         Sayfa.EV -> when (tema) {
@@ -335,7 +337,7 @@ private fun baglanti(d: Durum.Ekran): Triple<String, String, String?> {
     return when {
         k?.bagli == true -> Triple("CarPlay", "Bağlı", k.carplaySn?.takeIf { it < 600 }?.let { "${Math.round(it)} saniyede bağlandı" })
         d.gecis == Yon.CARPLAY -> Triple("CarPlay", "Telefon bağlanıyor", null)
-        d.gecis == Yon.INTERNET -> Triple("İnternet", "Bağlanıyor", null)
+        d.gecis == Yon.INTERNET -> Triple("İnternet", "Bağlanıyor", "iPhone'da Kişisel Erişim Noktası'nı aç")
         d.internet -> Triple("İnternet", "Bağlı", null)
         d.apAcik -> Triple("CarPlay", "Telefon bağlanıyor", null)
         gecen < 60_000 && !d.wifiAcik -> Triple("CarPlay", "Telefon aranıyor", null)
@@ -443,24 +445,32 @@ private fun Gorunum(r: Renk, secili: Tema, gunduz: Boolean, surum: Int, i: Islem
     }
 }
 
-/** Ilk yansitmada secimi kullanici yapar, uygulama ogrenir; sonra bu sayfa hic acilmaz. */
+/** Internet ve Yansit'in tek dokunusla islemesi icin bir kez verilen iki izin. */
 @Composable
-private fun Yansit(r: Renk, basla: (Boolean) -> Unit) = Column(
-    Modifier.fillMaxSize().padding(start = 8.dp, top = 24.dp, end = 24.dp, bottom = 24.dp).clip(RoundedCornerShape(30.dp)).background(r.cam).padding(28.dp),
-) {
-    Metin("Yansıtmayı bir kez göster", 34, r.yazi, FontWeight.Medium)
-    Spacer(Modifier.height(6.dp))
-    Metin("Sonraki sefer Yansıt'a basman yeter. Yalnızca park hâlinde kullan.", 24, r.ikincil, satir = 2)
-    Spacer(Modifier.height(24.dp))
-    listOf(
-        "Başla'ya bas, ZLink açılır. Sağ alttaki simgeden yansıtmayı seç.",
-        "iPhone'u USB kabloyla tak ya da Kişisel Erişim Noktası'nı aç.",
-        "Kablosuzda iPhone'un Denetim Merkezi'nden Ekran Yansıtma'ya gir, zLink'i seç.",
-    ).forEachIndexed { n, t -> Row(Modifier.padding(bottom = 14.dp)) { Metin("${n + 1}", 26, r.ikincil, m = Modifier.width(34.dp)); Metin(t, 26, r.yazi, satir = 2) } }
-    Spacer(Modifier.weight(1f))
-    Metin("Öğrenen yardımcı yalnızca ZLink ekranını görür ve orada dokunur.", 20, r.ikincil, satir = 2)
-    Spacer(Modifier.height(14.dp))
-    Box(Modifier.width(360.dp).height(88.dp).clip(RoundedCornerShape(20.dp)).background(r.ana).clickable(role = Role.Button) { basla(true) }, contentAlignment = Alignment.Center) { Metin("Başla", 28, r.anaYazi, FontWeight.SemiBold) }
+private fun IzinSayfasi(r: Renk, surum: Int, i: Islem) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val ayar = remember(surum) { Settings.System.canWrite(c) }
+    val yardimci = remember(surum) { YansitmaYardimci.onayli(c) }
+    Column(Modifier.fillMaxSize().padding(start = 8.dp, top = 24.dp, end = 24.dp, bottom = 24.dp).clip(RoundedCornerShape(30.dp)).background(r.cam).padding(28.dp)) {
+        Metin("Tek dokunuş için bir kez izin ver", 34, r.yazi, FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Metin("İnternet ve Yansıt sonra kendiliğinden çalışır, bu sayfa bir daha çıkmaz.", 24, r.ikincil, satir = 2)
+        Spacer(Modifier.height(22.dp))
+        IzinSatiri(r, "Wi-Fi'ı uygulama açsın", "Açılan sayfadaki anahtarı aç, sonra geri dön.", ayar, i.izinAyar)
+        Spacer(Modifier.height(14.dp))
+        IzinSatiri(r, "Düğmelere senin yerine dokunsun", "Yalnızca ZLink'in bağlantı seçimine ve Wi-Fi penceresine dokunur.", yardimci, i.izinYardimci)
+        Spacer(Modifier.weight(1f))
+        val tamam = ayar && yardimci
+        Box(Modifier.width(360.dp).height(88.dp).clip(RoundedCornerShape(20.dp)).background(if (tamam) r.ana else r.hap).clickable(role = Role.Button, onClick = i.izinBitti), contentAlignment = Alignment.Center) { Metin(if (tamam) "Devam et" else "İzinsiz devam et", 28, if (tamam) r.anaYazi else r.yazi, FontWeight.SemiBold) }
+    }
+}
+
+@Composable
+private fun IzinSatiri(r: Renk, ad: String, aciklama: String, tamam: Boolean, ver: () -> Unit) = Row(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(24.dp)).background(r.hap).padding(start = 24.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) { Metin(ad, 26, r.yazi, FontWeight.SemiBold, satir = 1); Metin(aciklama, 20, r.ikincil, satir = 2) }
+    Spacer(Modifier.width(16.dp))
+    if (tamam) Row(Modifier.padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) { Simge(R.drawable.ic_secili, r.yazi, 30); Spacer(Modifier.width(8.dp)); Metin("Tamam", 24, r.yazi) }
+    else Box(Modifier.width(170.dp).height(84.dp).clip(RoundedCornerShape(20.dp)).background(r.ana).clickable(role = Role.Button, onClick = ver), contentAlignment = Alignment.Center) { Metin("İzin ver", 26, r.anaYazi, FontWeight.SemiBold) }
 }
 
 /** Gozu almamasi icin gunduz de koyu renktedir. */

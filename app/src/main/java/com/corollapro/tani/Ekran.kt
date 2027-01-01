@@ -67,7 +67,7 @@ private fun Dugme(s: String, m: Modifier = Modifier, ana: Boolean = false, acik:
 @Composable
 fun TaniEkrani(
     durum: Durum.Ekran, adimlar: List<Adim>, kod: GitHub.Kod?, mesaj: String?, surum: Surum?, guncelleniyor: Boolean,
-    gonder: () -> Unit, guncelle: () -> Unit, wifiKapat: Boolean, pencereGizle: Boolean, perde: Boolean, perdeDegis: () -> Unit, wifiKapatDegis: () -> Unit, pencereDegis: () -> Unit, kodKapat: () -> Unit,
+    gonder: () -> Unit, guncelle: () -> Unit, wifiKapat: Boolean, pencereGizle: Boolean, perde: Boolean, perdeDegis: () -> Unit, geriSes: Boolean, geriSesDegis: () -> Unit, wifiKapatDegis: () -> Unit, pencereDegis: () -> Unit, kodKapat: () -> Unit,
 ) = Box(Modifier.fillMaxSize().background(Color(0xFF0B0D10))) {
     Image(painterResource(R.drawable.arka_plan), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 32.dp, top = 30.dp, bottom = 24.dp)) {
@@ -75,7 +75,7 @@ fun TaniEkrani(
         Spacer(Modifier.height(20.dp))
         val sira = adimlar.indexOfFirst { !it.tamam && !it.atlandi }
         Box(Modifier.width(580.dp).weight(1f)) {
-            if (sira >= 0) Kurulum(adimlar, sira) else Karne(durum, wifiKapat, pencereGizle, perde, wifiKapatDegis, pencereDegis, perdeDegis)
+            if (sira >= 0) Kurulum(adimlar, sira) else Karne(durum, wifiKapat, pencereGizle, perde, wifiKapatDegis, pencereDegis, perdeDegis, geriSes, geriSesDegis)
         }
         Spacer(Modifier.height(16.dp))
         Alt(durum, mesaj, surum, guncelleniyor, adimlar.last(), gonder, guncelle)
@@ -114,7 +114,7 @@ private fun Kurulum(l: List<Adim>, sira: Int) = Column(Modifier.fillMaxSize().cl
 }
 
 @Composable
-private fun Karne(d: Durum.Ekran, wifiKapat: Boolean, pencereGizle: Boolean, perde: Boolean, wifiKapatDegis: () -> Unit, pencereDegis: () -> Unit, perdeDegis: () -> Unit) = Column(Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp)).background(Cam).padding(24.dp)) {
+private fun Karne(d: Durum.Ekran, wifiKapat: Boolean, pencereGizle: Boolean, perde: Boolean, wifiKapatDegis: () -> Unit, pencereDegis: () -> Unit, perdeDegis: () -> Unit, geriSes: Boolean, geriSesDegis: () -> Unit) = Column(Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp)).background(Cam).padding(24.dp)) {
     val son = d.kontaklar.takeLast(10)
     val (renk, s) = sonuc(d.kontaklar.lastOrNull())
     Metin("Bu kontak", 20, Ikincil)
@@ -133,7 +133,10 @@ private fun Karne(d: Durum.Ekran, wifiKapat: Boolean, pencereGizle: Boolean, per
         }
     }
     Spacer(Modifier.weight(1f))
-    Anahtar("Bağlanırken sade ekran göster", perde, Modifier.fillMaxWidth(), perdeDegis, 76)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Anahtar("Bağlanırken sade ekran", perde, Modifier.weight(1f), perdeDegis)
+        Anahtar("Geri viteste müzik sürsün", geriSes, Modifier.weight(1f), geriSesDegis)
+    }
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Anahtar("Kontakta Wi-Fi'ı kapat", wifiKapat, Modifier.weight(1f), wifiKapatDegis)

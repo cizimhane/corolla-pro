@@ -29,11 +29,34 @@ import java.util.TimeZone
 class Perde(private val c: Context) {
     private val pencere = c.getSystemService(WindowManager::class.java)
     private var gorunum: FrameLayout? = null
+    private var serit: TextView? = null
     private var acilisMs = 0L
     private var kapaliMs = -1L
 
     fun basla(k: CoroutineScope) = k.launch(Dispatchers.Main) {
-        while (true) { runCatching { denetle() }; delay(if (gorunum != null) 80 else 200) }
+        while (true) { runCatching { denetle() }; runCatching { rehber() }; delay(if (gorunum != null || serit != null) 80 else 200) }
+    }
+
+    /** Yansitma adimini ZLink'in altinda dar bir seritte yazar; kameranin ve aramanin onunde durmaz, dokununca kapanir. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun rehber() {
+        val d = Durum.akis.value
+        val s = d.rehber?.takeIf { d.zlinkOnde && !d.yansiyor && !d.geriVites && !d.arama && GeriVites.cikildi() && izin(c) }
+        val v = serit
+        if (s == null) { if (v != null) { serit = null; runCatching { pencere.removeViewImmediate(v) } }; return }
+        if (v != null) { if (v.text != s) v.text = s; return }
+        val yogunluk = c.resources.displayMetrics.density
+        fun px(x: Int) = (x * yogunluk).toInt()
+        val t = TextView(c).apply {
+            text = s; setTextColor(Color.rgb(18, 23, 27)); setTextSize(TypedValue.COMPLEX_UNIT_PX, 26 * yogunluk); gravity = Gravity.CENTER
+            typeface = ResourcesCompat.getFont(c, R.font.redhat_medium); setPadding(px(32), px(16), px(32), px(16))
+            background = GradientDrawable().apply { cornerRadius = px(26).toFloat(); setColor(Color.argb(245, 255, 255, 255)) }
+            setOnTouchListener { _, e -> if (e.action == android.view.MotionEvent.ACTION_UP) Durum.ekran { copy(rehber = null) }; true }
+        }
+        pencere.addView(t, WindowManager.LayoutParams(px(1040), -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = px(96); title = "CorollaRehber"
+        })
+        serit = t
     }
 
     private suspend fun denetle() {
@@ -92,7 +115,7 @@ class Perde(private val c: Context) {
         Kayitci.olay("perde", "acik" to false, "neden" to neden, "sure" to SystemClock.elapsedRealtime() - acilisMs)
     }
 
-    fun bitir() { kaldir("servis") }
+    fun bitir() { kaldir("servis"); serit?.let { runCatching { pencere.removeViewImmediate(it) } }; serit = null }
 
     companion object {
         private fun p(c: Context) = c.getSharedPreferences("tercih", Context.MODE_PRIVATE)

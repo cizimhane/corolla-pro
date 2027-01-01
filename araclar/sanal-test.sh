@@ -94,19 +94,35 @@ bak "sayfadan cikinca radyo suruyor" "ekranda '102.2' && ! adb logcat -d -s Saht
 dokun "Sonraki şarkı"; sleep 2; bak "ana ekran dugmesi kanal degistiriyor" "ekranda '88.8'"
 yay MAIN_AUDIO_START; sleep 1; bak "carplay muzigi baslayinca radyo birakiyor" "! ekranda '88.8'"
 yay MAIN_AUDIO_STOP
-# Yansitma: ilk seferde anlatan sayfa
-dokun Yansıt; sleep 2; bak "ilk yansitmada ogretme sayfasi" "ekranda 'bir kez göster'"
-dokun Başla; sleep 4; bak "yardimci yalnizca istenince aciliyor" "adb shell settings get secure enabled_accessibility_services | grep -q YansitmaYardimci"
-adb shell settings delete secure enabled_accessibility_services >/dev/null
-# Aractaki durum: baska uygulama ekranin agini acik tutarken internet dugmesi
-adb shell input keyevent HOME; adb shell svc wifi disable; sleep 2
-adb shell cmd wifi start-softap Deneme open 2>&1 | tail -1 | tee -a $S; sleep 4
-if adb shell dumpsys wifi | grep -qE 'mWifiApState: ?13|WIFI_AP_STATE_ENABLED|curState=StartedState'; then
-  oku; N=$(grep -c wifi_ac $O/olay.txt); dokun "İnternet"; sleep 8; cek 7e-ag-acikken; oku; grep wifi_ac $O/olay.txt | tail -1 | tee -a $S
-  adb logcat -d | grep -iE "only Settings can toggle|SoftAp" | tail -3 | cut -c1-200 | tee -a $S
-  adb shell dumpsys window windows | grep -E "mCurrentFocus|mFocusedApp" | tee -a $S
-else echo "BILGI sanal cihaz ag paylasimini acamadi, bu deneme atlandi" | tee -a $S; fi
-adb shell cmd wifi stop-softap >/dev/null 2>&1; sleep 2; adb shell svc wifi disable
+# Geri viteste ses: ekran kisar, uygulama yariya kadar geri acar, sonra eski duzeye doner
+adb shell setprop debug.corolla.sessiz 1; geri START; sleep 5; oku; grep '"ses_geri"' $O/olay.txt | tail -4 | tee -a $S
+bak "geri viteste ses geri aciliyor" "adb logcat -d -s SahteModul | grep -q '16:515,0,0' && adb logcat -d -s SahteModul | grep -q '16:515,1,20'"
+adb shell setprop debug.corolla.sessiz 0; geri STOP; sleep 3
+bak "geri vitesten sonra eski ses duzeyi" "adb logcat -d -s SahteModul | grep '16:515,1' | tail -1 | grep -q '515,1,24'"
+# Aractaki durum: ZLink'in agi acikken Internet dugmesi. Once izin sayfasi, sonra tek dokunus.
+softap() { adb shell svc wifi disable; sleep 2; adb shell cmd wifi start-softap Deneme open >/dev/null 2>&1; sleep 4; }
+adb install -r apk/sahte-zlink.sahte 2>&1 | tail -1 | tee -a $S
+adb shell input keyevent HOME; sleep 1; dokun "İnternet"; sleep 2; cek 7e-izin
+bak "ilk basista izin sayfasi" "ekranda 'bir kez izin ver'"
+adb shell appops set $P WRITE_SETTINGS allow; adb shell input keyevent HOME; sleep 1; softap
+dokun "İnternet"; sleep 2; dokun "İzin ver"; sleep 2; cek 7f-izin-tamam; dokun "Devam et"; sleep 12; oku; grep -E '"wifi_ac"|ag_kapat' $O/olay.txt | tail -3 | tee -a $S
+bak "ag acikken internet penceresiz aciliyor" "adb shell settings get global wifi_on | grep -q 1 && grep '\"wifi_ac\"' $O/olay.txt | tail -1 | grep -q '\"yol\":\"ag_kapat\"'"
+# Yedek yol: ag kapatma izni yoksa pencere acilir ve anahtara uygulama dokunur
+adb shell appops set $P WRITE_SETTINGS ignore; adb shell input keyevent HOME; sleep 1; softap
+adb shell am start-foreground-service -n $P/.KayitServisi >/dev/null 2>&1; adb shell appops get $P WRITE_SETTINGS | tee -a $S
+dokun "İnternet"; sleep 2; dokun "İzinsiz devam et"; sleep 16; oku; cek 7g-pencere; grep -E '"wifi_ac"|wifi_anahtari|"sayfa"|yardimci_ac' $O/olay.txt | tail -4 | cut -c1-600 | tee -a $S
+bak "yedek yolda anahtara kendisi dokunuyor" "adb shell settings get global wifi_on | grep -q 1 && grep wifi_anahtari $O/olay.txt | tail -1 | grep -q '\"oldu\":true'"
+adb shell cmd wifi stop-softap >/dev/null 2>&1; adb shell appops set $P WRITE_SETTINGS allow
+# Yansitma: tek dokunusla ZLink yansitmaya gecer, yapilacak adim ekranda yazar
+adb shell svc wifi enable; sleep 6; adb shell input keyevent HOME; sleep 1; dokun Yansıt; sleep 14; cek 7h-yansit; oku; grep -E 'zlink_sec|"sayfa"' $O/olay.txt | tail -2 | cut -c1-500 | tee -a $S
+bak "yansit tek dokunusla zlinki yansitmaya aliyor" "grep zlink_sec $O/olay.txt | tail -1 | grep -q '\"oldu\":true'"
+bak "iphone adimi ekranda yaziyor" "adb shell dumpsys window windows | grep -q CorollaRehber"
+adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode airplay_wireless >/dev/null; sleep 1.5
+bak "goruntu gelince yazi kalkiyor" "! adb shell dumpsys window windows | grep -q CorollaRehber"
+yay DISCONNECT; adb shell am broadcast -a com.zjinnova.zlink --es status MAIN_PAGE_SHOW --es phoneMode mirror >/dev/null
+adb shell input keyevent HOME; sleep 2; dokun "CarPlay'e geç" || dokun "CarPlay'i aç"; sleep 9; oku; grep zlink_sec $O/olay.txt | tail -1 | tee -a $S
+bak "yansitmadan carplaye tek dokunusla donus" "grep zlink_sec $O/olay.txt | tail -1 | grep '\"yansitma\":false' | grep -q '\"oldu\":true'"
+adb uninstall com.zjinnova.zlink >/dev/null; adb shell svc wifi disable
 adb shell am force-stop $P; sleep 1; adb shell input keyevent HOME; sleep 6
 # Yanlis kip uyarisi ve uygulama listesi
 adb shell input keyevent HOME; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode mirror >/dev/null; sleep 2; cek 5b-kip-uyarisi

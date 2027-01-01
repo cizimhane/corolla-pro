@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.provider.Settings
 import kotlinx.coroutines.delay
 
@@ -26,19 +27,35 @@ object Internet {
         var oldu = Bekci.wifiAc(c, true)
         if (!oldu) {
             yol = "ag_kapat"
-            runCatching { val y = c.getSystemService(ConnectivityManager::class.java); y.javaClass.getMethod("stopTethering", Int::class.javaPrimitiveType).invoke(y, 0) }
+            if (!Settings.System.canWrite(c)) yol = "ag_kapat_izinsiz"
+            else runCatching { val y = c.getSystemService(ConnectivityManager::class.java); y.javaClass.getMethod("stopTethering", Int::class.javaPrimitiveType).invoke(y, 0) }
                 .onFailure { Kayitci.olay("ag_kapat", "hata" to (it.cause ?: it).toString().take(140)) }
-            for (i in 1..12) { delay(200); if (!Durum.akis.value.apAcik) { oldu = Bekci.wifiAc(c, true); if (oldu) break } }
+            if (Settings.System.canWrite(c)) for (i in 1..15) { delay(150); oldu = Bekci.wifiAc(c, true); if (oldu) break }
         }
         if (!oldu) {
-            yol = "pencere"
+            yol += "+pencere"
+            val yardimci = YansitmaYardimci.hazirla(c)
             oldu = runCatching { c.startActivity(Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+            if (oldu && yardimci != null) { yol += "+dokunus"; oldu = YansitmaYardimci.wifiAnahtari(c) }
         }
         Kayitci.olay("wifi_ac", "yol" to yol, "oldu" to oldu)
         return oldu
     }
 
-    suspend fun bekle(c: Context, ms: Long): Boolean { var g = 0L; while (g < ms) { if (varMi(c)) return true; delay(200); g += 200 }; return varMi(c) }
+    /** iPhone'un agi gec gorunebildigi icin beklerken arama tazelenir. */
+    suspend fun bekle(c: Context, ms: Long): Boolean {
+        val w = c.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        var g = 0L
+        while (g < ms) {
+            if (varMi(c)) return true
+            @Suppress("DEPRECATION") if (g > 0 && g % 6_000 == 0L) runCatching { w.startScan(); w.reconnect() }
+            delay(200); g += 200
+        }
+        return varMi(c)
+    }
+
+    /** Dugmelerin tek dokunusla isleyebilmesi icin bir kez verilen iki izin. */
+    fun izinlerTamam(c: Context) = Settings.System.canWrite(c) && YansitmaYardimci.onayli(c)
 
     suspend fun ile(c: Context, yap: suspend () -> Unit): Boolean {
         if (varMi(c)) { yap(); return true }

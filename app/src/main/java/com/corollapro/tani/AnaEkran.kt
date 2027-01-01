@@ -26,6 +26,7 @@ class AnaEkran : ComponentActivity() {
     private var surum by mutableStateOf<Surum?>(null)
     private var wifiKapat by mutableStateOf(true)
     private var perde by mutableStateOf(true)
+    private var geriSes by mutableStateOf(true)
     private var pencereGizle by mutableStateOf(true)
     private var guncelleniyor by mutableStateOf(false)
     private var giris: Job? = null
@@ -33,7 +34,7 @@ class AnaEkran : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         KayitServisi.baslat(this, "ekran")
-        perde = Perde.acik(this); wifiKapat = Bekci.wifiKapatAcik(this); pencereGizle = Bekci.pencereGizleAcik(this)
+        perde = Perde.acik(this); geriSes = Ses.acik(this); wifiKapat = Bekci.wifiKapatAcik(this); pencereGizle = Bekci.pencereGizleAcik(this)
         if (BuildConfig.DEBUG && intent.hasExtra("ornekKod")) kod = GitHub.Kod("ABCD-1234", "", "https://github.com/login/device", 5, 900)
         setContent {
             val d by Durum.akis.collectAsState()
@@ -42,6 +43,7 @@ class AnaEkran : ComponentActivity() {
                 gonder = { mesaj = null; KayitServisi.baslat(this, "elle", KayitServisi.GONDER) },
                 guncelle = ::guncelle, wifiKapat = wifiKapat, pencereGizle = pencereGizle, perde = perde,
                 perdeDegis = { perde = !perde; Perde.ayarla(this, perde) },
+                geriSes = geriSes, geriSesDegis = { geriSes = !geriSes; Ses.ayarla(this, geriSes) },
                 wifiKapatDegis = { wifiKapat = !wifiKapat; Bekci.wifiKapatAyarla(this, wifiKapat) },
                 pencereDegis = {
                     pencereGizle = !pencereGizle; Bekci.pencereGizleAyarla(this, pencereGizle)

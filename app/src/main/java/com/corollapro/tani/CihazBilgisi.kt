@@ -70,6 +70,21 @@ object CihazBilgisi {
                 @Suppress("DEPRECATION") "${it.packageName} ${it.versionName} (${it.versionCode})${if (sistem) " sistem" else ""}"
             })
         }
+        bolum("izinler") {
+            val p = c.packageManager.getPackageInfo(c.packageName, PackageManager.GET_PERMISSIONS)
+            JSONArray(p.requestedPermissions.orEmpty().filterIndexed { n, _ -> p.requestedPermissionsFlags[n] and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED != 0 }.map { it.substringAfterLast('.') } + if (Settings.System.canWrite(c)) listOf("ayar_yazma") else emptyList())
+        }
+        bolum("ekranAyarlari") {
+            // Geri vites sesi ve ZLink turunun nerede tutuldugunu gormek icin yalnizca ilgili anahtarlar.
+            val sec = Regex("zlink|zj|rever|back_?car|mute|volume|radar|^tw|_tw", RegexOption.IGNORE_CASE)
+            JSONArray(listOf("system", "global", "secure").flatMap { t ->
+                runCatching {
+                    c.contentResolver.query(android.net.Uri.parse("content://settings/$t"), arrayOf("name", "value"), null, null, null)?.use { q ->
+                        buildList { while (q.moveToNext()) { val n = q.getString(0).orEmpty(); if (sec.containsMatchIn(n) && !Maske.hassasAnahtar(n)) add("$t/$n=${Maske.metin(q.getString(1).orEmpty().take(60))}") } }
+                    }.orEmpty()
+                }.getOrDefault(emptyList())
+            })
+        }
         bolum("sistemOzellikleri") {
             val p = ProcessBuilder("getprop").redirectErrorStream(true).start()
             JSONArray(p.inputStream.bufferedReader().readLines().filter { s ->

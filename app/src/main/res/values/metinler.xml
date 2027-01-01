@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="yansitma_yardimci">Yansıt düğmesine basınca ZLink\'te yansıtmayı senin yerine seçer. Yalnızca ZLink ekranını görür, başka hiçbir uygulamaya dokunmaz.</string>
+    <string name="yansitma_yardimci">Yansıt, CarPlay ya da İnternet düğmesine bastığında ZLink\'te bağlantı türünü seçer ve Wi-Fi penceresindeki anahtara dokunur. Başka hiçbir uygulamaya dokunmaz.</string>
 </resources>

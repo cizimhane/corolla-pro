@@ -17,9 +17,14 @@ class RadyoTest {
         assertEquals(9810, RadyoKural.sonraki(9800, 1)); assertEquals(8750, RadyoKural.sonraki(10800, 1)); assertEquals("102.2", RadyoKural.yaziyla(10220))
     }
 
-    @Test fun `yansitma yolu son dokunuslardan ogrenilir`() {
-        fun d(ms: Long) = Dokunus(ms, "id$ms", "", 1, 1)
-        assertEquals(listOf(5_000L, 9_000L), Dokunus.secimYolu(listOf(d(100), d(5_000), d(9_000)), 10_000).map { it.ms })
-        assertTrue(Dokunus.secimYolu(listOf(d(100)), 20_000).isEmpty())
+    @Test fun `ses mesaji ve geri vites hedefi`() {
+        assertEquals(Ses.Hal(18, 40, false), Ses.coz(18, 0x80000028.toInt(), 30)); assertTrue(Ses.coz(Int.MIN_VALUE or 18, 40, 40).sessiz)
+        assertEquals(12, Ses.geriHedefi(12, 40)); assertEquals(20, Ses.geriHedefi(33, 40))
+    }
+
+    @Test fun `once gercekten baglanan telefon denenir`() {
+        val a = EsliTelefon("A", "Eski"); val b = EsliTelefon("B", "iPhone"); val c = EsliTelefon("C", "Diger")
+        assertEquals(listOf(b, a, c), Gecis.sira(listOf(a, b, c), "b", "A") { it.lowercase() })
+        assertEquals(listOf(a, b, c), Gecis.sira(listOf(a, b, c), null, null) { it.lowercase() })
     }
 }

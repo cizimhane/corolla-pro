@@ -7,45 +7,22 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
-import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.delay
-import org.json.JSONArray
-import org.json.JSONObject
-
-/** ZLink ekraninda yapilan bir dokunusun izi. */
-data class Dokunus(val ms: Long, val kimlik: String, val ad: String, val x: Int, val y: Int) {
-    fun json(): JSONObject = JSONObject().put("k", kimlik).put("a", ad).put("x", x).put("y", y)
-    companion object {
-        fun oku(j: JSONObject) = Dokunus(0, j.optString("k"), j.optString("a"), j.getInt("x"), j.getInt("y"))
-
-        /** Secimden onceki sekiz saniyenin son uc dokunusu. */
-        fun secimYolu(l: List<Dokunus>, simdi: Long) = l.filter { simdi - it.ms in 0..8_000 }.takeLast(3)
-    }
-}
 
 /**
- * ZLink'in yansitma ve CarPlay secimi disaridan verilemiyor. Kullanici secimi bir kez ZLink'te yapar,
- * bu yardimci dokunuslari ogrenir ve sonraki sefer kendisi yapar. Yalnizca ZLink penceresini gorur.
+ * Disaridan komut kabul etmeyen iki dugmeye kullanicinin yerine dokunur: ZLink'in baglanti turu secimi
+ * ve Android'in kucuk Wi-Fi penceresindeki anahtar. Yalnizca kullanici Yansit, CarPlay ya da Internet'e
+ * bastiginda calisir, bunun disinda ekrandaki hicbir olayi islemez.
  */
 class YansitmaYardimci : AccessibilityService() {
-    private val son = ArrayDeque<Dokunus>()
-
-    override fun onServiceConnected() { ornek = this; Kayitci.olay("yardimci", "acik" to true) }
+    override fun onServiceConnected() { ornek = this }
     override fun onUnbind(i: Intent?): Boolean { ornek = null; return super.onUnbind(i) }
+    override fun onDestroy() { if (ornek === this) ornek = null; super.onDestroy() }
     override fun onInterrupt() = Unit
-
-    override fun onAccessibilityEvent(e: AccessibilityEvent) {
-        if (e.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED || oynuyor) return
-        val n = e.source ?: return
-        val r = Rect().also { n.getBoundsInScreen(it) }
-        synchronized(son) {
-            son.addLast(Dokunus(SystemClock.elapsedRealtime(), n.viewIdResourceName.orEmpty(), (n.contentDescription ?: n.text)?.toString().orEmpty().take(40), r.centerX(), r.centerY()))
-            while (son.size > 6) son.removeFirst()
-        }
-    }
+    override fun onAccessibilityEvent(e: AccessibilityEvent) = Unit
 
     private fun gez(n: AccessibilityNodeInfo?, f: (AccessibilityNodeInfo) -> Unit) {
         if (n == null) return
@@ -53,73 +30,96 @@ class YansitmaYardimci : AccessibilityService() {
         for (i in 0 until n.childCount) gez(n.getChild(i), f)
     }
 
-    /** Ayni kimlikteki, yoksa ayni addaki ogeye; o da yoksa ayni noktaya dokunur. */
-    private fun dokun(d: Dokunus): Boolean {
-        var en: AccessibilityNodeInfo? = null; var uzak = Int.MAX_VALUE
-        gez(rootInActiveWindow) { n ->
-            val ayni = (d.kimlik.isNotEmpty() && n.viewIdResourceName == d.kimlik) || (d.kimlik.isEmpty() && d.ad.isNotEmpty() && (n.contentDescription ?: n.text)?.toString() == d.ad)
-            if (ayni) {
-                val r = Rect().also { n.getBoundsInScreen(it) }
-                val m = Math.abs(r.centerX() - d.x) + Math.abs(r.centerY() - d.y)
-                if (m < uzak) { uzak = m; en = n }
-            }
-        }
-        if (uzak < 60 && en?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return true
-        val p = Path().apply { moveTo(d.x.toFloat(), d.y.toFloat()) }
+    private fun kok(paket: String): AccessibilityNodeInfo? = runCatching { rootInActiveWindow }.getOrNull()?.takeIf { it.packageName == paket }
+
+    private fun bul(paket: String, kosul: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        var b: AccessibilityNodeInfo? = null
+        gez(kok(paket)) { if (b == null && kosul(it)) b = it }
+        return b
+    }
+
+    private fun kimlik(ad: String) = bul(ZLINK) { it.viewIdResourceName == "$ZLINK:id/$ad" }
+
+    /** Oge ya da tiklanabilir ust ogesi; olmazsa ogenin ortasina gercek dokunus. */
+    private fun dokun(n: AccessibilityNodeInfo?): Boolean {
+        var x = n ?: return false
+        val r = Rect().also { x.getBoundsInScreen(it) }
+        while (!x.isClickable) x = x.parent ?: break
+        if (x.isClickable && x.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        if (r.width() < 4 || r.height() < 4) return false
+        val p = Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }
         return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null)
     }
 
-    /** Taninmayan ZLink surumlerinde secimi cozmek icin sayfadaki dugmelerin yeri kayda yazilir. */
-    private fun sayfaYaz() {
+    /** Secim basarisiz olursa bir sonraki surumde cozebilmek icin sayfadaki dugmeler kayda yazilir. */
+    private fun sayfaYaz(paket: String) {
         val l = ArrayList<String>()
-        gez(rootInActiveWindow) { n ->
-            if (n.isClickable || !n.text.isNullOrEmpty()) { val r = Rect().also { n.getBoundsInScreen(it) }; l += "${n.className?.toString()?.substringAfterLast('.')}|${n.viewIdResourceName?.substringAfter('/')}|${Maske.metin((n.text ?: n.contentDescription ?: "").toString().take(24))}|${r.toShortString()}|${n.isClickable}" }
+        gez(kok(paket)) { n ->
+            if (n.isClickable || n.isCheckable || !n.text.isNullOrEmpty()) { val r = Rect().also { n.getBoundsInScreen(it) }; l += "${n.className?.toString()?.substringAfterLast('.')}|${n.viewIdResourceName?.substringAfter('/')}|${Maske.metin((n.text ?: n.contentDescription ?: "").toString().take(24))}|${r.toShortString()}|${n.isClickable}" }
         }
-        Kayitci.olay("zlink_sayfa", "ogeler" to l.take(40).joinToString(" ; "))
+        Kayitci.olay("sayfa", "paket" to paket, "onde" to rootInActiveWindow?.packageName?.toString(), "ogeler" to l.take(50).joinToString(" ; "))
     }
 
     companion object {
         @Volatile var ornek: YansitmaYardimci? = null
-        @Volatile private var oynuyor = false
+        private const val AYARLAR = "com.android.settings"
         private fun p(c: Context) = c.getSharedPreferences("yansitma", Context.MODE_PRIVATE)
-        fun adim(c: Context, kip: String): List<Dokunus> = runCatching { val a = JSONArray(p(c).getString(kip, "[]")); (0 until a.length()).map { Dokunus.oku(a.getJSONObject(it)) } }.getOrDefault(emptyList())
-        fun hazir(c: Context) = ornek != null && adim(c, "mirror").isNotEmpty()
+        fun onayli(c: Context) = p(c).getBoolean("onay2", false)
 
-        /** Secim degistiginde son dokunuslardan yolu ogrenir. */
-        fun secildi(c: Context, kip: String, simdi: Long = SystemClock.elapsedRealtime()) {
-            val o = ornek ?: return
-            if (oynuyor) return
-            val l = synchronized(o.son) { Dokunus.secimYolu(o.son.toList(), simdi) }
-            Kayitci.olay("yansitma_ogren", "kip" to kip, "adim" to l.size)
-            if (l.isNotEmpty()) p(c).edit().putString(kip, JSONArray(l.map { it.json() }).toString()).apply() else o.sayfaYaz()
+        private suspend fun bekle(ms: Long, f: () -> Boolean): Boolean { var g = 0L; while (g < ms) { if (f()) return true; delay(100); g += 100 }; return f() }
+
+        /** Onay verilmisse yardimciyi hazirlar. Uretici servisi kontak kapaninca uygulamayi durdurdugu icin her seferinde bakilir. */
+        suspend fun hazirla(c: Context): YansitmaYardimci? {
+            if (!onayli(c)) return null
+            if (ornek == null) { etkinlestir(c); bekle(4_000) { ornek != null } }
+            return ornek
         }
 
-        suspend fun oynat(c: Context, kip: String, oldu: () -> Boolean): Boolean {
+        /** ZLink'te CarPlay ya da yansitmayi secer. */
+        suspend fun sec(c: Context, yansitma: Boolean, oldu: () -> Boolean): Boolean {
+            if (oldu()) return true
+            val o = hazirla(c)
+            val no = if (yansitma) "3" else "1"
+            var tur = 0
+            if (o != null && bekle(6_000) { o.kimlik("more") != null }) while (tur < 3 && !oldu()) {
+                tur++
+                if (o.kimlik("link_$no")?.let { val r = Rect(); it.getBoundsInScreen(r); r.height() > 4 } != true) { o.dokun(o.kimlik("more")); delay(700) }
+                // Numara baska surumde degisirse yaziya gore secilir.
+                val yazi = o.bul(ZLINK) { it.viewIdResourceName.orEmpty().contains(Regex("link\\d_tv")) && it.text?.toString()?.trim()?.uppercase() in (if (yansitma) listOf("MIRROR", "YANSITMA") else listOf("CP", "CARPLAY")) }
+                o.dokun(yazi ?: o.kimlik("link_$no"))
+                bekle(2_500, oldu)
+            }
+            val sonuc = oldu()
+            Kayitci.olay("zlink_sec", "yansitma" to yansitma, "oldu" to sonuc, "tur" to tur, "yardimci" to (o != null))
+            if (!sonuc) o?.sayfaYaz(ZLINK)
+            return sonuc
+        }
+
+        /** Android'in Wi-Fi penceresindeki anahtari acar ve pencereyi kapatir. */
+        suspend fun wifiAnahtari(c: Context): Boolean {
             val o = ornek ?: return false
-            val l = adim(c, kip)
-            if (l.isEmpty()) return false
-            oynuyor = true
-            try {
-                for (d in l) { if (oldu()) break; o.dokun(d); delay(900) }
-                for (i in 1..30) { if (oldu()) break; delay(100) }
-                val sonuc = oldu()
-                Kayitci.olay("yansitma_sec", "kip" to kip, "oldu" to sonuc)
-                if (!sonuc) { o.sayfaYaz(); p(c).edit().remove(kip).apply() }
-                return sonuc
-            } finally { oynuyor = false }
+            fun anahtar() = o.bul(AYARLAR) { it.isCheckable && !it.isChecked && (it.className?.contains("Switch") == true || it.viewIdResourceName == "android:id/switch_widget") }
+            val bulundu = bekle(4_000) { anahtar() != null }
+            if (bulundu) o.dokun(anahtar())
+            val acildi = bekle(3_000) { Bekci.wifiAcikMi(c) }
+            Kayitci.olay("wifi_anahtari", "bulundu" to bulundu, "oldu" to acildi)
+            if (acildi) { if (o.kok(AYARLAR) != null) o.performGlobalAction(GLOBAL_ACTION_BACK) } else o.sayfaYaz(AYARLAR)
+            return acildi
         }
 
-        /** Kullanici Yansit sayfasinda Basla'ya bastiginda acilir; izin yoksa Android'in erisilebilirlik sayfasi acilir. */
-        fun ac(c: Context): Boolean {
-            if (ornek != null) return true
+        private fun etkinlestir(c: Context): Boolean {
             val ad = ComponentName(c, YansitmaYardimci::class.java).flattenToString()
             val oldu = Bekci.guvenliYazma(c) && runCatching {
-                val eski = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').filter { it.isNotBlank() && it != ad }
-                Settings.Secure.putString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (eski + ad).joinToString(":"))
-                Settings.Secure.putInt(c.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                val g = c.contentResolver
+                val eski = Settings.Secure.getString(g, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').filter { it.isNotBlank() && it != ad }
+                Settings.Secure.putString(g, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (eski + ad).joinToString(":"))
+                Settings.Secure.putInt(g, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
             }.getOrDefault(false)
             Kayitci.olay("yardimci_ac", "oldu" to oldu)
             return oldu
         }
+
+        /** Kullanici izin sayfasinda yardimciyi actiginda. */
+        fun onayla(c: Context): Boolean { p(c).edit().putBoolean("onay2", true).apply(); return ornek != null || etkinlestir(c) }
     }
 }
