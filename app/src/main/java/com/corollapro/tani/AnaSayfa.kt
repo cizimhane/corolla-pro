@@ -51,6 +51,7 @@ import java.util.TimeZone
 
 /** Studyo tasarimli ana ekran. Kontakta sistem bunu kendisi acar; CarPlay onune hicbir sey cikarmaz. */
 class AnaSayfa : ComponentActivity() {
+    private var onde by mutableStateOf(false)
     private var cekmece by mutableStateOf(false)
     private var yansit by mutableStateOf(false)
     private var bildiri by mutableStateOf<String?>(null)
@@ -91,9 +92,15 @@ class AnaSayfa : ComponentActivity() {
                     }
                 },
             )
+            LaunchedEffect(onde, d.kontaklar.lastOrNull()?.no, d.geriVites) {
+                if (onde && Izinler.anaEkranMi(this@AnaSayfa)) { delay(700); Bekci.carplayBaslat(this@AnaSayfa, Durum.akis.value) }
+            }
             LaunchedEffect(bildiri) { if (bildiri != null) { delay(4000); bildiri = null } }
         }
     }
+
+    override fun onResume() { super.onResume(); onde = true }
+    override fun onPause() { onde = false; super.onPause() }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); cekmece = false; yansit = false }
 

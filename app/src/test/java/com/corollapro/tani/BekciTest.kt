@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BekciTest {
+    @Test fun `carplay kontakta bir kez acilir`() {
+        val k = Kontak("a", 0, 1_000, "x")
+        assertTrue(Karar.carplayAcilsin(k, null, 2_000, false, false))
+        assertFalse(Karar.carplayAcilsin(k, "a", 2_000, false, false))
+        assertFalse(Karar.carplayAcilsin(k, null, 2_000, true, false))
+        assertFalse(Karar.carplayAcilsin(k, null, 2_000, false, true))
+        assertFalse(Karar.carplayAcilsin(k, null, 200_000, false, false))
+        assertFalse(Karar.carplayAcilsin(k.copy(bagli = true), null, 2_000, false, false))
+    }
+
     @Test fun `art arda coken uygulama yakalanir, seyrek cokme yakalanmaz`() {
         val s = CokmeSayaci(4, 60_000)
         assertFalse(s.ekle("a", 0)); assertFalse(s.ekle("a", 1_000)); assertFalse(s.ekle("b", 1_500)); assertFalse(s.ekle("a", 2_000))

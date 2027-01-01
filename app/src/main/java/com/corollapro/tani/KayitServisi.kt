@@ -163,6 +163,9 @@ class KayitServisi : Service() {
 
     @Suppress("DEPRECATION")
     private fun yayinlariDinle() {
+        dinle("$ZLINK.action.BACKCAR_START", "$ZLINK.action.BACKCAR_STOP") { i ->
+            Durum.ekran { copy(geriVites = i.action!!.endsWith("START")) }
+        }
         dinle(ZLINK, "$ZLINK.action.STATUS", "zjinnova.android.intent.action.ZLINK_STATUS") { i ->
             Kayitci.olay("zlink_yayin", "eylem" to i.action, "ekler" to ekler(i))
             val d = i.extras?.keySet().orEmpty().mapNotNull { k -> i.extras?.get(k)?.toString() }

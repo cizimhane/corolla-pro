@@ -28,6 +28,18 @@ object Bekci {
         Kayitci.olay("bekci_wifi", "kapatildi" to wifiAc(c, false))
     }
 
+    /**
+     * Kontagin basinda ZLink'i bir kez acar; uretici servisi uykuya girerken onu kapattigi icin
+     * ana ekran acmazsa CarPlay kendiliginden baglanmaz. Geri viteste ve aramada acmaz.
+     */
+    fun carplayBaslat(c: Context, d: Durum.Ekran) {
+        val k = d.kontaklar.lastOrNull() ?: return
+        val ses = c.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        if (!Karar.carplayAcilsin(k, tercih(c).getString("otoKontak", null), android.os.SystemClock.elapsedRealtime(), d.geriVites, ses.mode != android.media.AudioManager.MODE_NORMAL)) return
+        tercih(c).edit().putString("otoKontak", k.no).apply()
+        Kayitci.olay("carplay_oto", "oldu" to ac(c, ZLINK))
+    }
+
     fun guvenliYazma(c: Context) = c.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
     /** "... durduruldu" pencerelerini Android'in kendi ayariyla gizler; tercih kapaninca eski haline doner. */
@@ -77,6 +89,9 @@ object Karar {
         gmsBozuk -> Uyari.GMS
         else -> null
     }
+
+    fun carplayAcilsin(k: Kontak, sonAcilan: String?, simdiMs: Long, geriVites: Boolean, arama: Boolean) =
+        !k.bagli && k.no != sonAcilan && simdiMs - k.basMs < 90_000 && !geriVites && !arama
 
     /** Turkiye icin yaklasik gun dogumu ve batimi; konum gerektirmez. Saatler UTC+3. */
     fun gunduzMu(yilinGunu: Int, saat: Double): Boolean {
