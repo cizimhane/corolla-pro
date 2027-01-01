@@ -1,7 +1,7 @@
 {
- "kod": 8,
- "ad": "0.3.1",
+ "kod": 9,
+ "ad": "0.4.0",
  "adres": "https://raw.githubusercontent.com/cizimhane/corolla-pro/gh-pages/CorollaTani.apk",
- "sha256": "22654d90d342b3842e1155c6cadcaef45f5ff140e8e5fdbe1dabcf407fc5a7dd",
- "notlar": "ZLink bağlanırken sade ekran. Geri viteste ve aramada çıkmaz."
+ "sha256": "83faa12f0acdc13921fe95a93455fecb506b5e83c1b6d67d8d8cdd9aa4bb5110",
+ "notlar": "Yeni koyu radyo, tek dokunuşla yansıtma, internet düğmesi düzeltildi."
 }
