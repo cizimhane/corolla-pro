@@ -1,7 +1,7 @@
 {
- "kod": 2,
- "ad": "0.1.1",
+ "kod": 3,
+ "ad": "0.1.2",
  "adres": "https://raw.githubusercontent.com/cizimhane/corolla-pro/gh-pages/CorollaTani.apk",
- "sha256": "d905a342592266064b7fa71dd25c86ab042c706992fc85a7c9350f9dd1254b60",
- "notlar": "ZLink bağlantı kipi artık kaydediliyor."
+ "sha256": "7355a9c046ac618c04c7e02dc18a231b293735539d4eedc3501ca1d8c286bd06",
+ "notlar": "Bağlantı sonucu ekranda anında yenilenir."
 }
