@@ -24,6 +24,7 @@ adb install -r apk/*.apk
 adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 8; cek 1-kurulum
 bak "servis on planda calisiyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
 adb shell dumpsys deviceidle whitelist +$P
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell pm grant $P android.permission.READ_LOGS
 adb shell pm grant $P android.permission.WRITE_SECURE_SETTINGS
 adb shell cmd package set-home-activity $P/.AnaSayfa | tee -a $S
@@ -71,7 +72,7 @@ dokun Görünüm; sleep 2; dokun Stüdyo; sleep 1
 # Baglanti ekrani: yalnizca baglanirken, geri viteste ve aramada asla
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell setprop sys.reverse.exit 1
 yay() { adb shell am broadcast -a com.zjinnova.zlink --es status $1 --es phoneMode carplay_wireless >/dev/null; }
-perdevar() { adb shell dumpsys window windows | grep -q 'ty=APPLICATION_OVERLAY'; }
+perdevar() { adb shell dumpsys window windows | grep -q CorollaPerde; }
 zon() { adb shell "log -p i -t wm_set_resumed_activity '[0,com.zjinnova.zlink/com.zjinnova.android.zlink.features.main.MainActivity,deneme]'"; }
 geri() { adb shell "log -p i -t zj 'SystemEventsBroadcastReceiver: action=com.zjinnova.zlink.action.BACKCAR_$1'"; }
 zon; yay ACTION_ZJ_PHONEFOUND; sleep 2; cek 7a-perde
@@ -126,7 +127,7 @@ if [ -f araclar/eski-surum.txt ]; then
   bak "guncel imzali surum calisiyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
   bak "imzali surumde cokme yok" "! adb logcat -d -b crash | grep -q $P"
   # Gercek GitHub kodu alinabiliyor mu (kod goruntuye ve kayda yazilmaz)
-  for i in 1 2 3 4; do dokun Atla; sleep 1; done; dokun "GitHub'a bağlan"; sleep 8
+  for i in 1 2 3 4 5; do dokun Atla; sleep 1; done; dokun "GitHub'a bağlan"; sleep 8
   bak 'github kodu aliniyor' "ekranda '[A-Z0-9]{4}-[A-Z0-9]{4}'"
 fi
 rm -f $O/u.xml
