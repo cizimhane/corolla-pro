@@ -59,6 +59,8 @@ jobs:
           api-level: 31
           arch: x86_64
           target: default
+          profile: Nexus 10
+          ram-size: 3072M
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash araclar/sanal-test.sh

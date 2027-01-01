@@ -21,8 +21,8 @@ class Gonderici(private val c: Context, private val git: GitHub) {
         if (!git.bagli) return
         if (!elle && (d.zlinkOnde || d.kontaklar.lastOrNull()?.bagli == true)) return
         if (!internet()) { if (elle) Durum.ekran { copy(hata = "İnternet yok. Kayıtlar sırada bekliyor.") }; return }
-        // Otomatik gonderim en az on dakikada bir acik dosyayi da kapatir.
-        if (!elle && Kayitci.bekleyenler().isEmpty() && System.currentTimeMillis() - sonDeneme < 10 * 60_000) return
+        // Otomatik gonderim en az on bes dakikada bir acik dosyayi da kapatir.
+        if (!elle && Kayitci.bekleyenler().isEmpty() && System.currentTimeMillis() - sonDeneme < 15 * 60_000) return
         if (!mesgul.compareAndSet(false, true)) return
         sonDeneme = System.currentTimeMillis()
         Kayitci.olay("gonderim", "elle" to elle)

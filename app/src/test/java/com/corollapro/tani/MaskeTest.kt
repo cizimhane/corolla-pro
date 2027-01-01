@@ -24,6 +24,10 @@ class MaskeTest {
         assertEquals("surum 6.1.06 yazilim TS10.2.1_20250422.183847", Maske.metin("surum 6.1.06 yazilim TS10.2.1_20250422.183847"))
     }
 
+    @Test fun `cihaz adi tasiyan alanlar taninir`() {
+        assertTrue(Maske.adAnahtari("phoneName")); assertFalse(Maske.adAnahtari("packageName")); assertFalse(Maske.adAnahtari("status"))
+    }
+
     @Test fun `ayni cihaz ayni izi verir`() {
         assertEquals(Maske.metin("AA:BB:CC:DD:EE:0F"), Maske.metin("aa:bb:cc:dd:ee:0f"))
     }

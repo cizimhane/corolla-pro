@@ -19,11 +19,11 @@ adb shell pm grant $P android.permission.READ_LOGS
 sleep 2
 adb shell am force-stop $P; sleep 1
 adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 6; cek 2-github
-adb shell input tap 535 490; sleep 2; cek 3-test
+adb shell input tap 535 514; sleep 2; cek 3-test
 # ZLink yayinini taklit et
 adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; cek 4-baglandi
 adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 2; cek 5-koptu
-adb shell am start -n $P/.AnaEkran -f 0x10008000 --es ornekKod 1 >/dev/null; sleep 3; cek 6-kod
+adb shell am start -f 0x10008000 -n $P/.AnaEkran --es ornekKod 1 >/dev/null; sleep 3; cek 6-kod
 # Kontak kapanisini taklit et: surec oldurulur, acilis yayini gelir
 adb shell am kill $P; adb shell input keyevent HOME; sleep 2; adb shell "kill -9 \$(pidof $P)"; sleep 2
 adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p $P >/dev/null; sleep 8

@@ -26,5 +26,6 @@ object Maske {
         .digest(("corolla" + s).toByteArray()).take(3).joinToString("") { "%02x".format(it) }
 
     private val hassas = Regex("serial|imei|imsi|iccid|macaddr|bdaddr|wifi.*mac|phone|operator.numeric|token|password", RegexOption.IGNORE_CASE)
+    fun adAnahtari(k: String) = k.contains("name", true) && !k.contains("package", true) && !k.contains("class", true)
     fun hassasAnahtar(k: String) = hassas.containsMatchIn(k)
 }

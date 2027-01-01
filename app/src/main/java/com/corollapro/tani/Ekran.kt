@@ -155,7 +155,7 @@ private fun Sayac(ad: String, n: Int) = Row(verticalAlignment = Alignment.Center
 private fun Alt(d: Durum.Ekran, mesaj: String?, surum: Surum?, guncelleniyor: Boolean, github: Adim, gonder: () -> Unit, guncelle: () -> Unit, gelistirici: () -> Unit) =
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Cam).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (github.tamam) Dugme(if (d.gonderiliyor) "Gönderiliyor" else "Kayıtları gönder", Modifier.width(264.dp), ana = true, acik = !d.gonderiliyor, tikla = gonder)
-        else Dugme("GitHub'a bağlan", Modifier.width(264.dp), ana = github.atlandi, tikla = github.ac)
+        else if (github.atlandi) Dugme("GitHub'a bağlan", Modifier.width(264.dp), ana = true, tikla = github.ac)
         val son = if (d.sonGonderim > 0) "Son gönderim " + SimpleDateFormat("d MMMM HH:mm", Locale("tr")).format(Date(d.sonGonderim)) else "Henüz gönderim yok"
         Metin(d.hata ?: mesaj ?: if (d.bekleyen > 0) "$son, ${d.bekleyen} dosya sırada" else son, 20, if (d.hata != null) Dikkat else Ikincil, m = Modifier.weight(1f).padding(horizontal = 8.dp), satir = 2)
         Dugme(if (guncelleniyor) "Bekle" else if (surum != null) "Yükle" else "Güncelle", ana = surum != null, acik = !guncelleniyor, tikla = guncelle)

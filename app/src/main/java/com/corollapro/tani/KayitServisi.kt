@@ -142,7 +142,7 @@ class KayitServisi : Service() {
     }
 
     @Suppress("DEPRECATION")
-    private fun ekler(i: Intent): String = i.extras?.let { b -> b.keySet().joinToString("; ") { k -> if (Maske.hassasAnahtar(k)) "$k=<gizli>" else "$k=${b.get(k)}" } }.orEmpty().take(800)
+    private fun ekler(i: Intent): String = i.extras?.let { b -> b.keySet().joinToString("; ") { k -> if (Maske.hassasAnahtar(k) || Maske.adAnahtari(k)) "$k=<gizli>" else "$k=${b.get(k)}" } }.orEmpty().take(800)
 
     @Suppress("DEPRECATION")
     private fun yayinlariDinle() {
@@ -154,6 +154,7 @@ class KayitServisi : Service() {
         dinle(Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_SHUTDOWN, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED) {
             Kayitci.olay("guc", "eylem" to it.action); Durum.nabiz(this)
         }
+        dinle(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED) { Kayitci.olay("saat_degisti", "eylem" to it.action) }
         dinle("android.intent.action.ACC_ON", "android.intent.action.ACC_OFF", "com.ts.main.ACC_ON", "com.ts.main.ACC_OFF", "com.unisoc.intent.action.ACC_ON", "com.unisoc.intent.action.ACC_OFF") {
             Kayitci.olay("acc", "eylem" to it.action, "ekler" to ekler(it))
         }
@@ -198,7 +199,10 @@ class KayitServisi : Service() {
                         if (e.packageName != onPlan) Kayitci.olay("on_plan", "paket" to e.packageName, "ekran" to e.className, "an" to Kayitci.zaman(e.timeStamp))
                         onPlan = e.packageName
                         Durum.ekran { copy(zlinkOnde = onPlan == ZLINK) }
-                        if (onPlan == ZLINK) Durum.degistir(this) { zlinkOnde(it) }
+                        if (onPlan == ZLINK) {
+                            val an = SystemClock.elapsedRealtime() - (simdi - e.timeStamp).coerceAtLeast(0)
+                            Durum.degistir(this) { if (an >= (simdiki?.basMs ?: 0)) zlinkOnde(an) }
+                        }
                     }
                 }
                 son = simdi

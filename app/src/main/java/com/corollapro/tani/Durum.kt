@@ -29,6 +29,7 @@ object Durum {
     val akis = MutableStateFlow(Ekran())
     private var defter = KontakDefteri()
     private const val AYAR = "durum"
+    private var sonDefter = 0L
 
     @Synchronized
     fun yukle(c: Context) {
@@ -54,8 +55,10 @@ object Durum {
         val neden = defter.yeniKontakMi(onceki, simdi)
         if (neden != null) baslat(c, simdi, neden)
         defter.simdiki?.sonMs = simdi.gecenMs
-        a.edit().putInt("nAcilis", simdi.acilisSayisi).putLong("nGecen", simdi.gecenMs)
-            .putLong("nAyik", simdi.ayiktaMs).putString("kontaklar", defter.yaz()).commit()
+        val e = a.edit().putInt("nAcilis", simdi.acilisSayisi).putLong("nGecen", simdi.gecenMs).putLong("nAyik", simdi.ayiktaMs)
+        // Depolamayi yormamak icin defter dakikada bir yazilir; onemli degisiklikler zaten aninda yazilir.
+        if (neden != null || simdi.gecenMs - sonDefter > 60_000) { sonDefter = simdi.gecenMs; e.putString("kontaklar", defter.yaz()) }
+        e.commit()
         akis.value = akis.value.copy(kontaklar = defter.hepsi, sayacKapali = defter.sayac(false), sayacAcik = defter.sayac(true))
         return neden
     }
