@@ -23,18 +23,34 @@ adb shell settings put global policy_control immersive.full=* ; sleep 3
 adb install -r apk/*.apk
 adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 8; cek 1-kurulum
 bak "servis on planda calisiyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
-adb shell appops set $P GET_USAGE_STATS allow
 adb shell dumpsys deviceidle whitelist +$P
-adb shell pm grant $P android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant $P android.permission.READ_LOGS
+adb shell pm grant $P android.permission.WRITE_SECURE_SETTINGS
+adb shell cmd package set-home-activity $P/.AnaSayfa | tee -a $S
 sleep 2
-adb shell am force-stop $P; sleep 1
-adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 6; cek 2-github
-dokun Atla; sleep 2; cek 3-test
+# Uretici servisi gibi zorla kapat; ana ekran kendiliginden donmeli
+adb shell am force-stop $P; sleep 1; adb shell input keyevent HOME; sleep 7
+bak "zorla kapatilinca ana ekran ve servis donuyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
+cek 2-anasayfa-gece-gunduz
+bak "ana sayfa gorunuyor" "ekranda 'CarPlay.i aç'"
+# Hata penceresi gizleme
+bak "hata pencereleri gizlendi" "[ \"\$(adb shell settings get global hide_error_dialogs | tr -d '\\r')\" = 1 ]"
+adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 3
+for i in 1 2 3; do adb shell am crash com.android.settings; sleep 2; adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 2; done
+bak "coken uygulama pencere acmiyor" "! adb shell dumpsys window windows | grep -q 'Application Error'"
+# Kontak basinda Wi-Fi kapatma
+adb shell svc wifi enable; sleep 5
+adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml; adb shell input keyevent HOME; sleep 8
+bak "kontakta wifi kapaniyor" "adb shell settings get global wifi_on | grep -q 0"
+adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 4; dokun Atla; sleep 2; cek 3-karne
 # ZLink yayinini taklit et
-adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; cek 4-baglandi; bak 'ekran baglantiyi gosteriyor' "ekranda 'saniyede bağlandı'"
+adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; adb shell input keyevent HOME; sleep 2; cek 4-baglandi; adb shell am start -n $P/.AnaEkran >/dev/null; sleep 2; bak 'ekran baglantiyi gosteriyor' "ekranda 'saniyede bağlandı'"
 adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 2; cek 5-koptu; bak 'ekran kopmayi gosteriyor' "ekranda '1 kez koptu'"
 adb shell am start -f 0x10008000 -n $P/.AnaEkran --es ornekKod 1 >/dev/null; sleep 3; cek 6-kod
+# Yanlis kip uyarisi ve uygulama listesi
+adb shell input keyevent HOME; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode mirror >/dev/null; sleep 2; cek 5b-kip-uyarisi
+bak "yanlis kip uyarisi" "ekranda 'yansıtma kipinde'"
+dokun Uygulamalar; sleep 4; cek 5c-uygulamalar
 # Kontak kapanisini taklit et: surec oldurulur, acilis yayini gelir
 adb shell am kill $P; adb shell input keyevent HOME; sleep 2; adb shell "kill -9 \$(pidof $P)"; sleep 2
 adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p $P >/dev/null; sleep 8
@@ -43,7 +59,7 @@ sleep 25; oku
 bak "kontak basladi kaydi" "grep -q kontak_basladi $O/olay.txt"
 bak "zlink yayini kaydi" "grep 'status=CONNECTED' $O/olay.txt | grep -q 'phoneMode=carplay_wireless'"
 bak "on plan kaydi" "grep -q on_plan $O/olay.txt"
-bak "ag kaydi" "grep -q ag_durum $O/olay.txt"
+bak "bekci kaydi" "grep -q bekci_wifi $O/olay.txt"
 bak "olcum kaydi" "grep -q olcum $O/olay.txt"
 bak "sistem kaydi" "adb shell run-as $P ls -l files/kayit/sistem.txt | tee -a $S | grep -q sistem"
 bak "cihaz kunyesi" "adb shell run-as $P ls files/bekleyen | tee -a $S | grep -q cihaz"
@@ -54,7 +70,7 @@ adb shell dumpsys meminfo $P | grep -E 'TOTAL( PSS)?:' | tee -a $S
 
 # Yayinlanan (imzali) surum: eskisini kur, uygulama icinden guncelle
 if [ -f araclar/eski-surum.txt ]; then
-  adb uninstall $P >/dev/null
+  adb uninstall $P >/dev/null; adb shell svc wifi enable; sleep 12
   curl -fsSL "$(cat araclar/eski-surum.txt)" -o eski.apk && adb install eski.apk
   adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
   adb shell am start -W -n $P/.AnaEkran >/dev/null; sleep 6

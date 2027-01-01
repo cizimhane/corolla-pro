@@ -11,10 +11,10 @@ android {
     defaultConfig {
         applicationId = "com.corollapro.tani"
         minSdk = 26
-        // Arac ekrani Android 12. Arka plan kisitlari daha az oldugu icin 30 hedefleniyor.
-        targetSdk = 30
-        versionCode = 4
-        versionName = "0.1.3"
+        // 28: Wi-Fi'i uygulamadan acip kapatabilmek icin son surum. Uygulama yalnizca bu araca kurulur.
+        targetSdk = 28
+        versionCode = 5
+        versionName = "0.2.0"
         // Istemci kimligi gizli degildir; tek basina hicbir yetki vermez.
         buildConfigField("String", "GITHUB_ISTEMCI", "\"Iv23liM8FsHLdRMvGb6P\"")
         buildConfigField("String", "KAYIT_DEPOSU", "\"cizimhane/corolla-kayit\"")

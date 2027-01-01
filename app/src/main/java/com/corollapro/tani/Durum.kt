@@ -22,6 +22,10 @@ object Durum {
         val gonderiliyor: Boolean = false,
         val sonGonderim: Long = 0,
         val hata: String? = null,
+        val apAcik: Boolean = false,
+        val wifiAcik: Boolean = false,
+        val zlinkKip: String? = null,
+        val gmsBozuk: Boolean = false,
         val sayacKapali: Int = 0,
         val sayacAcik: Int = 0,
     )
@@ -34,7 +38,7 @@ object Durum {
     @Synchronized
     fun yukle(c: Context) {
         defter = KontakDefteri.oku(ayar(c).getString("kontaklar", null))
-        akis.value = akis.value.copy(sonGonderim = ayar(c).getLong("sonGonderim", 0))
+        akis.value = akis.value.copy(sonGonderim = ayar(c).getLong("sonGonderim", 0), zlinkKip = ayar(c).getString("kip", null))
         Kayitci.kontakNo = defter.simdiki?.no ?: "-"
         yayinla(c, false)
     }
@@ -85,6 +89,12 @@ object Durum {
     }
 
     fun ekran(f: Ekran.() -> Ekran) = synchronized(this) { akis.value = akis.value.f() }
+
+    fun kip(c: Context, k: String) {
+        if (akis.value.zlinkKip == k) return
+        ayar(c).edit().putString("kip", k).apply()
+        ekran { copy(zlinkKip = k) }
+    }
 
     fun gonderildi(c: Context) {
         val t = System.currentTimeMillis()

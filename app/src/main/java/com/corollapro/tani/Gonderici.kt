@@ -15,6 +15,29 @@ class Gonderici(private val c: Context, private val git: GitHub) {
         return y.getNetworkCapabilities(y.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
 
+    /** Tek dokunusla gonderim: gerekirse Wi-Fi'i acar, is bitince CarPlay icin yeniden kapatir. */
+    suspend fun wifiIleGonder() {
+        if (internet()) return gonder(true)
+        val d = Durum.akis.value
+        if (d.kontaklar.lastOrNull()?.bagli == true || d.apAcik) {
+            Durum.ekran { copy(hata = "Gönderim CarPlay'i koparır. Önce CarPlay'den çık ya da telefonu uzaklaştır.") }
+            return
+        }
+        Durum.ekran { copy(gonderiliyor = true, hata = null) }
+        Kayitci.olay("gonderim_wifi", "acildi" to Bekci.wifiAc(c, true))
+        try {
+            for (i in 1..45) { if (internet()) break; kotlinx.coroutines.delay(1000) }
+            Durum.ekran { copy(gonderiliyor = false) }
+            if (!internet()) { Durum.ekran { copy(hata = "İnternete ulaşılamadı. iPhone'da Kişisel Erişim Noktası sayfasını açıp yeniden dene.") }; return }
+            gonder(true)
+            kotlinx.coroutines.delay(2000)
+            for (i in 1..180) { if (!mesgul.get()) break; kotlinx.coroutines.delay(1000) }
+        } finally {
+            Durum.ekran { copy(gonderiliyor = false) }
+            if (Bekci.wifiKapatAcik(c)) Bekci.wifiAc(c, false)
+        }
+    }
+
     fun gonder(elle: Boolean) {
         val d = Durum.akis.value
         Durum.ekran { copy(bekleyen = Kayitci.bekleyenler().size) }

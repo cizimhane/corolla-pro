@@ -44,10 +44,9 @@ private val Cizgi = Color(0x2EFFFFFF)
 private val Iyi = Color(0xFF7FD3A0)
 private val Dikkat = Color(0xFFF2B84B)
 private val Kotu = Color(0xFFF0897B)
-private const val HEDEF = 5
 
 @Composable
-private fun Metin(s: String, boy: Int, renk: Color = Yazi, kalin: FontWeight = FontWeight.Medium, m: Modifier = Modifier, satir: Int = Int.MAX_VALUE, hiza: TextAlign = TextAlign.Start) =
+internal fun Metin(s: String, boy: Int, renk: Color = Yazi, kalin: FontWeight = FontWeight.Medium, m: Modifier = Modifier, satir: Int = Int.MAX_VALUE, hiza: TextAlign = TextAlign.Start) =
     Text(s, m, style = TextStyle(color = renk, fontSize = boy.sp, lineHeight = (boy * 1.3f).sp, fontFamily = RedHat, fontWeight = kalin, textAlign = hiza), maxLines = satir, overflow = TextOverflow.Ellipsis)
 
 @Composable
@@ -60,7 +59,7 @@ private fun Dugme(s: String, m: Modifier = Modifier, ana: Boolean = false, acik:
 @Composable
 fun TaniEkrani(
     durum: Durum.Ekran, adimlar: List<Adim>, kod: GitHub.Kod?, mesaj: String?, surum: Surum?, guncelleniyor: Boolean,
-    gonder: () -> Unit, guncelle: () -> Unit, wifi: () -> Unit, gelistirici: () -> Unit, kodKapat: () -> Unit,
+    gonder: () -> Unit, guncelle: () -> Unit, wifiKapat: Boolean, pencereGizle: Boolean, wifiKapatDegis: () -> Unit, pencereDegis: () -> Unit, kodKapat: () -> Unit,
 ) = Box(Modifier.fillMaxSize().background(Color(0xFF0B0D10))) {
     Image(painterResource(R.drawable.arka_plan), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 32.dp, top = 30.dp, bottom = 24.dp)) {
@@ -68,17 +67,17 @@ fun TaniEkrani(
         Spacer(Modifier.height(20.dp))
         val sira = adimlar.indexOfFirst { !it.tamam && !it.atlandi }
         Box(Modifier.width(580.dp).weight(1f)) {
-            if (sira >= 0) Kurulum(adimlar, sira) else Test(durum, wifi)
+            if (sira >= 0) Kurulum(adimlar, sira) else Karne(durum, wifiKapat, pencereGizle, wifiKapatDegis, pencereDegis)
         }
         Spacer(Modifier.height(16.dp))
-        Alt(durum, mesaj, surum, guncelleniyor, adimlar.last(), gonder, guncelle, gelistirici)
+        Alt(durum, mesaj, surum, guncelleniyor, adimlar.last(), gonder, guncelle)
     }
     if (kod != null) KodEkrani(kod, kodKapat)
 }
 
 @Composable
 private fun Baslik(d: Durum.Ekran) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Metin("Corolla Tanı", 44, kalin = FontWeight.Light)
+    Metin("Bağlantı karnesi", 44, kalin = FontWeight.Light)
     Spacer(Modifier.width(24.dp))
     Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(if (d.servis) Iyi else Dikkat))
     Spacer(Modifier.width(10.dp))
@@ -107,30 +106,39 @@ private fun Kurulum(l: List<Adim>, sira: Int) = Column(Modifier.fillMaxSize().cl
 }
 
 @Composable
-private fun Test(d: Durum.Ekran, wifi: () -> Unit) = Column(Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp)).background(Cam).padding(28.dp)) {
-    val (baslik, yazi) = when {
-        d.sayacKapali < HEDEF -> "Wi-Fi'sız deneme" to "Ekranı iPhone'un Wi-Fi'ından çıkar ve aracı her zamanki gibi kullan."
-        d.sayacAcik < HEDEF -> "Wi-Fi'lı deneme" to "Ekranı iPhone'un Wi-Fi'ına bağla ve aracı her zamanki gibi kullan."
-        else -> "Test tamam" to "On kontak kaydedildi. Kayıtları gönder ve Claude'a haber ver."
-    }
-    Metin(baslik, 34, kalin = FontWeight.SemiBold)
-    Spacer(Modifier.height(8.dp))
-    Metin(yazi, 22, Ikincil)
-    Spacer(Modifier.height(18.dp))
-    Sayac("Wi-Fi kapalı", d.sayacKapali)
-    Spacer(Modifier.height(12.dp))
-    Sayac("Wi-Fi açık", d.sayacAcik)
-    Spacer(Modifier.weight(1f))
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Cizgi))
+private fun Karne(d: Durum.Ekran, wifiKapat: Boolean, pencereGizle: Boolean, wifiKapatDegis: () -> Unit, pencereDegis: () -> Unit) = Column(Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp)).background(Cam).padding(24.dp)) {
+    val son = d.kontaklar.takeLast(10)
+    val (renk, s) = sonuc(d.kontaklar.lastOrNull())
+    Metin("Bu kontak", 20, Ikincil)
+    Metin(s, 26, renk, FontWeight.SemiBold, satir = 1)
     Spacer(Modifier.height(14.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        val (renk, s) = sonuc(d.kontaklar.lastOrNull())
-        Column(Modifier.weight(1f)) {
-            Metin("Bu kontak", 20, Ikincil)
-            Metin(s, 24, renk, satir = 2)
+    Metin("Son ${son.size} kontakta ${son.count { it.carplaySn != null }} kez bağlandı", 20, Ikincil)
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(10) { i ->
+            val k = son.getOrNull(i)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(if (k == null) Cizgi else sonuc(k).first.copy(alpha = if (k.carplaySn == null) .45f else 1f)))
+                Spacer(Modifier.height(4.dp))
+                Metin(k?.carplaySn?.takeIf { it < 600 }?.let { "${Math.round(it)}" } ?: if (k == null) " " else "–", 20, Ikincil)
+            }
         }
-        Spacer(Modifier.width(16.dp))
-        Dugme(if (d.iphoneAgi) "Wi-Fi'dan çık" else "Wi-Fi ayarı", tikla = wifi)
+    }
+    Spacer(Modifier.weight(1f))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Anahtar("Kontakta Wi-Fi'ı kapat", wifiKapat, Modifier.weight(1f), wifiKapatDegis)
+        Anahtar("Hata pencerelerini gizle", pencereGizle, Modifier.weight(1f), pencereDegis)
+    }
+}
+
+@Composable
+private fun Anahtar(ad: String, acik: Boolean, m: Modifier, degis: () -> Unit) = Row(
+    m.height(92.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x24FFFFFF)).clickable(role = Role.Switch, onClick = degis).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Metin(ad, 20, m = Modifier.weight(1f), satir = 2)
+    Spacer(Modifier.width(10.dp))
+    Box(Modifier.width(60.dp).height(34.dp).clip(RoundedCornerShape(17.dp)).background(if (acik) Iyi else Color(0x40FFFFFF)).padding(4.dp), contentAlignment = if (acik) Alignment.CenterEnd else Alignment.CenterStart) {
+        Box(Modifier.size(26.dp).clip(RoundedCornerShape(13.dp)).background(if (acik) Color(0xFF0E1216) else Yazi))
     }
 }
 
@@ -143,23 +151,13 @@ private fun sonuc(k: Kontak?): Pair<Color, String> = when (k?.sonuc) {
 }
 
 @Composable
-private fun Sayac(ad: String, n: Int) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Metin(ad, 24, m = Modifier.width(170.dp))
-    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        repeat(HEDEF) { Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(if (it < n) Iyi else Cizgi)) }
-    }
-    Metin("${minOf(n, HEDEF)}/$HEDEF", 24, m = Modifier.width(64.dp), hiza = TextAlign.End)
-}
-
-@Composable
-private fun Alt(d: Durum.Ekran, mesaj: String?, surum: Surum?, guncelleniyor: Boolean, github: Adim, gonder: () -> Unit, guncelle: () -> Unit, gelistirici: () -> Unit) =
+private fun Alt(d: Durum.Ekran, mesaj: String?, surum: Surum?, guncelleniyor: Boolean, github: Adim, gonder: () -> Unit, guncelle: () -> Unit) =
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Cam).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (github.tamam) Dugme(if (d.gonderiliyor) "Gönderiliyor" else "Kayıtları gönder", Modifier.width(264.dp), ana = true, acik = !d.gonderiliyor, tikla = gonder)
         else if (github.atlandi) Dugme("GitHub'a bağlan", Modifier.width(264.dp), ana = true, tikla = github.ac)
         val son = if (d.sonGonderim > 0) "Son gönderim " + SimpleDateFormat("d MMMM HH:mm", Locale("tr")).format(Date(d.sonGonderim)) else "Henüz gönderim yok"
         Metin(d.hata ?: mesaj ?: if (d.bekleyen > 0) "$son, ${d.bekleyen} dosya sırada" else son, 20, if (d.hata != null) Dikkat else Ikincil, m = Modifier.weight(1f).padding(horizontal = 8.dp), satir = 2)
         Dugme(if (guncelleniyor) "Bekle" else if (surum != null) "Yükle" else "Güncelle", ana = surum != null, acik = !guncelleniyor, tikla = guncelle)
-        Dugme("Geliştirici", tikla = gelistirici)
     }
 
 @Composable

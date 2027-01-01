@@ -5,7 +5,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 
 /** READ_LOGS izni verilmisse ZLink, Wi-Fi ve cokme satirlarini suzerek kaydeder. */
-class SistemKaydi(private val c: Context, private val onPlan: (String) -> Unit) {
+class SistemKaydi(
+    private val c: Context,
+    private val onPlan: (String) -> Unit,
+    private val gecmisCarplay: (Boolean, Long) -> Unit,
+    private val cokme: (String) -> Unit,
+) {
+    private val basladi = System.currentTimeMillis()
     private var is_: Thread? = null
     @Volatile private var surec: Process? = null
     @Volatile private var dur = false
@@ -33,6 +39,11 @@ class SistemKaydi(private val c: Context, private val onPlan: (String) -> Unit) 
                 val simdi = System.currentTimeMillis()
                 if (simdi / 60_000 != dakika) { dakika = simdi / 60_000; sayi = 0 }
                 if ("wm_set_resumed_activity" in s && yeni(s, simdi)) onde.find(s)?.let { onPlan(it.groupValues[1]) }
+                if ("am_crash" in s && yeni(s, simdi)) coken.find(s)?.let { cokme(it.groupValues[1]) }
+                // Servis baslamadan onceki CarPlay durumunu gecmisten tamamla.
+                if ("AppEventsBroadcastSender" in s && "phoneMode=" in s) an(s)?.takeIf { it < basladi }?.let { t ->
+                    if ("status=CONNECTED" in s) gecmisCarplay(true, t) else if ("status=DISCONNECT" in s) gecmisCarplay(false, t)
+                }
                 if (suz.containsMatchIn(s) && !gurultu.containsMatchIn(s) && sayi++ < 3000) tampon += s.take(600)
                 if (tampon.size >= 200 || (tampon.isNotEmpty() && simdi - sonYazma > 2000)) {
                     Kayitci.sistemSatirlari(tampon.toList())
@@ -44,22 +55,24 @@ class SistemKaydi(private val c: Context, private val onPlan: (String) -> Unit) 
     }
 
     /** Gecmis satirlar degil, yalnizca son on saniye canli sayilir. */
-    private fun yeni(s: String, simdi: Long) = runCatching {
+    private fun yeni(s: String, simdi: Long) = an(s)?.let { simdi - it in -2_000..10_000 } ?: false
+
+    private fun an(s: String): Long? = runCatching {
         val yil = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-        val t = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US).parse("$yil-${s.take(18)}")!!.time
-        simdi - t in -2_000..10_000
-    }.getOrDefault(false)
+        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US).parse("$yil-${s.take(18)}")!!.time
+    }.getOrNull()
 
     fun durdur() { dur = true; surec?.destroy() }
 
     companion object {
         fun izinVar(c: Context) = c.checkSelfPermission(Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED
+        private val coken = Regex("""am_crash\s*:\s*\[\d+,\d+,([\w.]+)""")
         private val onde = Regex("""wm_set_resumed_activity:\s*\[\d+,([\w.]+)/""")
         /** Isimize yaramayan ya da kisi bilgisi tasiyabilen satirlar. */
         val gurultu = Regex("avc: denied|NotificationIconArea|BroadcastQueue|input_interaction|\\bpbap|phonebook|CLIP:|CLCC:|CNUM:|sysui_multi_action|am_wtf", RegexOption.IGNORE_CASE)
         val suz = Regex(
             "zlink|zjinnova|z-link|\\bzj_|carplay|iap2|airplay|link_mode|gocsdk|hostapd|wpa_supplicant|Wifi(Service|ClientMode|Native|P2p|Ap)|SoftAp|" +
-                "ConnectivityService|NetworkAgent|BluetoothAdapter|a2dp|hfp|headsetclient|AndroidRuntime|FATAL|ANR in|am_kill|am_proc_died|am_crash|" +
+                "ConnectivityService|NetworkAgent|BluetoothAdapter|a2dp|hfp|headsetclient|AndroidRuntime|FATAL|ANR in|am_kill|am_proc_died|am_crash|com\\.tw\\.radio|am_proc_start: .*(gosterge|zlink|corolla)|" +
                 "lowmemorykiller|lmkd|Force stopping|Killing \\d+|com\\.corollapro",
             RegexOption.IGNORE_CASE,
         )

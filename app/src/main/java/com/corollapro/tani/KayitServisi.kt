@@ -43,7 +43,22 @@ import java.net.Inet4Address
 /** Kontak boyunca arka planda calisir; hicbir ekranin ustune pencere acmaz. */
 class KayitServisi : Service() {
     private val kapsam = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val sistem by lazy { SistemKaydi(this) { p -> if (!Izinler.kullanim(this)) ondeDegisti(p, null, SystemClock.elapsedRealtime(), System.currentTimeMillis()) } }
+    private val sistem by lazy { SistemKaydi(
+            this,
+            { p -> if (!Izinler.kullanim(this)) ondeDegisti(p, null, SystemClock.elapsedRealtime(), System.currentTimeMillis()) },
+            { bagli, duvar ->
+                val an = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - duvar)
+                Durum.degistir(this) { if (an >= (simdiki?.basMs ?: 0)) carplay(bagli, an, "gecmis") }
+            },
+            { paket ->
+                if (cokmeler.ekle(paket, SystemClock.elapsedRealtime()) && paket.startsWith(Bekci.GMS) && !Durum.akis.value.gmsBozuk) {
+                    Kayitci.olay("bekci_gms", "paket" to paket)
+                    Durum.ekran { copy(gmsBozuk = true) }
+                }
+            },
+        )
+    }
+    private val cokmeler = CokmeSayaci()
     private val gonderici by lazy { Gonderici(this, (application as TaniUygulamasi).gitHub) }
     private var kuruldu = false
     @Volatile private var onPlan = ""
@@ -57,7 +72,7 @@ class KayitServisi : Service() {
         if (!kuruldu) { kuruldu = true; kur(i?.getStringExtra("neden") ?: "yeniden") }
         sistem.basla()
         when (i?.action) {
-            GONDER -> kapsam.launch(Dispatchers.IO) { gonderici.gonder(true) }
+            GONDER -> kapsam.launch(Dispatchers.IO) { gonderici.wifiIleGonder() }
         }
         return START_STICKY
     }
@@ -74,6 +89,8 @@ class KayitServisi : Service() {
         val kontak = Durum.nabiz(this)
         Kayitci.olay("servis_basladi", "neden" to neden, "acilistanMs" to SystemClock.elapsedRealtime())
         Durum.ekran { copy(servis = true, zlinkSurum = runCatching { packageManager.getPackageInfo(ZLINK, 0).versionName }.getOrNull()) }
+        if (kontak != null) Bekci.kontakBasi(this)
+        Bekci.pencereleriUygula(this)
         agiDinle(); yayinlariDinle()
         kapsam.launch(Dispatchers.IO) {
             // Kontagin ilk saniyeleri CarPlay'in; agir isler sonra baslar.
@@ -92,7 +109,7 @@ class KayitServisi : Service() {
     }
 
     private suspend fun nabizDongusu() {
-        while (true) { delay(10_000); if (Durum.nabiz(this) != null) gpsOlc() }
+        while (true) { delay(10_000); if (Durum.nabiz(this) != null) { Bekci.kontakBasi(this); gpsOlc() } }
     }
 
     // --- Ag ---
@@ -149,6 +166,7 @@ class KayitServisi : Service() {
         dinle(ZLINK, "$ZLINK.action.STATUS", "zjinnova.android.intent.action.ZLINK_STATUS") { i ->
             Kayitci.olay("zlink_yayin", "eylem" to i.action, "ekler" to ekler(i))
             val d = i.extras?.keySet().orEmpty().mapNotNull { k -> i.extras?.get(k)?.toString() }
+            i.getStringExtra("phoneMode")?.takeIf { it.isNotBlank() }?.let { Durum.kip(this, it) }
             KontakDefteri.zlinkDurumu(d)?.let { b -> Durum.degistir(this) { carplay(b, it, "yayin") } }
         }
         dinle(Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_SHUTDOWN, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED) {
@@ -159,6 +177,10 @@ class KayitServisi : Service() {
             Kayitci.olay("acc", "eylem" to it.action, "ekler" to ekler(it))
         }
         dinle("android.net.wifi.WIFI_STATE_CHANGED", "android.net.wifi.WIFI_AP_STATE_CHANGED", "android.net.wifi.p2p.STATE_CHANGED", "android.net.wifi.p2p.CONNECTION_STATE_CHANGE") { i ->
+            when (i.action) {
+                "android.net.wifi.WIFI_STATE_CHANGED" -> Durum.ekran { copy(wifiAcik = i.getIntExtra("wifi_state", 1) in 2..3) }
+                "android.net.wifi.WIFI_AP_STATE_CHANGED" -> Durum.ekran { copy(apAcik = i.getIntExtra("wifi_state", 11) in 12..13) }
+            }
             Kayitci.olay("wifi", "eylem" to i.action?.substringAfterLast('.'), "durum" to i.getIntExtra("wifi_state", -1), "onceki" to i.getIntExtra("previous_wifi_state", -1), "p2p" to i.getIntExtra("wifi_p2p_state", -1))
         }
         dinle(

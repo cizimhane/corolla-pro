@@ -13,6 +13,7 @@ class TaniUygulamasi : Application() {
         gitHub = GitHub(BuildConfig.GITHUB_ISTEMCI, BuildConfig.KAYIT_DEPOSU, GuvenliDepo(this))
         val eski = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching { Guvence.cokme(this) }
             runCatching {
                 Kayitci.metinDosyasi("cokme.txt", "surum=${BuildConfig.VERSION_NAME} is=${t.name}\n" + Maske.metin(e.stackTraceToString()))
             }
