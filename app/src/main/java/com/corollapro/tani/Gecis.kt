@@ -67,7 +67,7 @@ object Gecis {
             if (Bekci.wifiAcikMi(c)) { Bekci.wifiAc(c, false); bekle(3_000) { !Bekci.wifiAcikMi(c) } }
             val wifiMs = gecen()
             // ZLink'in telefonu dinlemeye baslamasi icin kisa sure; kontakta modul zaten kendisi baglanmayi dener.
-            bekle(if (kontakta) 9_000 else 1_500) { bulundu() || bagli() }
+            bekle(if (kontakta) 5_000 else 1_500) { bulundu() || bagli() }
             if (!bulundu() && !bagli()) modul = BtModul.ac()
             modul?.let { m ->
                 m.sor()
@@ -80,7 +80,7 @@ object Gecis {
                     if (m.durum.value == Bag.BAGLANIYOR && bekle(5_000) { bulundu() || m.durum.value != Bag.BAGLANIYOR } && bulundu()) break
                     if (m.durum.value == Bag.BAGLI) {
                         // Telefon bagli ama ZLink gormediyse baglanti tazelenir.
-                        if (bekle(4_000) { bulundu() || bagli() }) break
+                        if (bekle(2_500) { bulundu() || bagli() }) break
                         m.kes(); bekle(2_500) { m.durum.value == Bag.KOPUK }; delay(400)
                     }
                     deneme++

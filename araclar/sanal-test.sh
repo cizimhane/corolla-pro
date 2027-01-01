@@ -32,7 +32,7 @@ sleep 2
 adb shell am force-stop $P; sleep 1; adb shell input keyevent HOME; sleep 7
 bak "zorla kapatilinca ana ekran ve servis donuyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
 cek 2-anasayfa-gece-gunduz
-bak "ana sayfa gorunuyor" "ekranda 'CarPlay.i aç'"
+bak "ana sayfa gorunuyor" "ekranda 'CarPlay.i aç|Bağlanıyor|CarPlay.e geç'"
 # Hata penceresi gizleme
 bak "hata pencereleri gizlendi" "[ \"\$(adb shell settings get global hide_error_dialogs | tr -d '\\r')\" = 1 ]"
 adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 3

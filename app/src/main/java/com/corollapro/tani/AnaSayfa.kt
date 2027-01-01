@@ -337,7 +337,7 @@ private fun baglanti(d: Durum.Ekran): Triple<String, String, String?> {
 @Composable
 private fun UyariSeridi(d: Durum.Ekran, bildiri: String?, r: Renk, i: Islem) {
     val k = d.kontaklar.lastOrNull()
-    val u = Karar.uyari(k?.bagli == true || d.yansitma || d.gecis != null || d.gonderiliyor, d.zlinkKip, d.wifiAcik && !d.internet, d.gmsBozuk, d.gecisOlmadi)
+    val u = Karar.uyari(k?.bagli == true || d.yansitma || d.gecis != null || d.gonderiliyor, d.zlinkKip, d.wifiAcik && !d.internet, d.gmsBozuk, d.gecisOlmadi && !d.internet)
     when {
         bildiri != null -> Serit(bildiri, null, r) {}
         u == null && d.hata == Internet.YOK && d.gecis == null && k?.bagli != true -> Serit("İnternete ulaşılamadı. iPhone'da Kişisel Erişim Noktası sayfasını aç.", "Yeniden dene", r, i.internet)
