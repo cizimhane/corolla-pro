@@ -43,6 +43,10 @@ adb shell svc wifi enable; sleep 5
 adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml; adb shell input keyevent HOME; sleep 8
 bak "kontakta wifi kapaniyor" "adb shell settings get global wifi_on | grep -q 0"
 adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 4; dokun Atla; sleep 2; cek 3-karne
+adb shell svc data disable; adb shell svc wifi disable; sleep 4; dokun "Güncelle"; sleep 30; cek 3b-internet
+bak "guncelle dugmesi internete kendisi baglaniyor" "! ekranda 'ulaşılamadı|denetlenemedi'"
+bak "is bitince wifi kapaniyor" "adb shell settings get global wifi_on | grep -q 0"
+adb shell svc data enable
 # ZLink yayinini taklit et
 adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; adb shell input keyevent HOME; sleep 2; cek 4-baglandi; adb shell am start -n $P/.AnaEkran >/dev/null; sleep 2; bak 'ekran baglantiyi gosteriyor' "ekranda 'saniyede bağlandı'"
 adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 2; cek 5-koptu; bak 'ekran kopmayi gosteriyor' "ekranda '1 kez koptu'"

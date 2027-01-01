@@ -13,8 +13,8 @@ android {
         minSdk = 26
         // 28: Wi-Fi'i uygulamadan acip kapatabilmek icin son surum. Uygulama yalnizca bu araca kurulur.
         targetSdk = 28
-        versionCode = 5
-        versionName = "0.2.0"
+        versionCode = 6
+        versionName = "0.2.1"
         // Istemci kimligi gizli degildir; tek basina hicbir yetki vermez.
         buildConfigField("String", "GITHUB_ISTEMCI", "\"Iv23liM8FsHLdRMvGb6P\"")
         buildConfigField("String", "KAYIT_DEPOSU", "\"cizimhane/corolla-kayit\"")

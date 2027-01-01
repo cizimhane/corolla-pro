@@ -93,10 +93,14 @@ class AnaEkran : ComponentActivity() {
         guncelleniyor = true; mesaj = null
         kapsam.launch {
             try {
+                mesaj = if (Internet.varMi(this@AnaEkran)) null else "İnternete bağlanılıyor. CarPlay kısa süre kopar."
+                val baglandi = Internet.ile(this@AnaEkran) {
                 val s = surum ?: withContext(Dispatchers.IO) { Guncelleme.denetle() }
                 if (s == null) mesaj = "En son sürümü kullanıyorsun (${BuildConfig.VERSION_NAME})."
                 else if (surum == null) { surum = s; mesaj = "Sürüm ${s.ad} hazır. ${s.notlar}" }
                 else { val f = withContext(Dispatchers.IO) { Guncelleme.indir(this@AnaEkran, s) }; Guncelleme.kur(this@AnaEkran, f) }
+                }
+                if (!baglandi) mesaj = Internet.YOK
             } catch (e: Exception) {
                 mesaj = "Güncelleme denetlenemedi. İnternet bağlantısını kontrol et."
             } finally {

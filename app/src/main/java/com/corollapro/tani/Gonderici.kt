@@ -1,8 +1,7 @@
 package com.corollapro.tani
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
+import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Internet varken ve CarPlay acik degilken bekleyen dosyalari gizli depoya yollar. */
@@ -10,32 +9,16 @@ class Gonderici(private val c: Context, private val git: GitHub) {
     private val mesgul = AtomicBoolean(false)
     private var sonDeneme = 0L
 
-    private fun internet(): Boolean {
-        val y = c.getSystemService(ConnectivityManager::class.java)
-        return y.getNetworkCapabilities(y.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-    }
+    private fun internet() = Internet.varMi(c)
 
     /** Tek dokunusla gonderim: gerekirse Wi-Fi'i acar, is bitince CarPlay icin yeniden kapatir. */
     suspend fun wifiIleGonder() {
-        if (internet()) return gonder(true)
-        val d = Durum.akis.value
-        if (d.kontaklar.lastOrNull()?.bagli == true || d.apAcik) {
-            Durum.ekran { copy(hata = "Gönderim CarPlay'i koparır. Önce CarPlay'den çık ya da telefonu uzaklaştır.") }
-            return
-        }
-        Durum.ekran { copy(gonderiliyor = true, hata = null) }
-        Kayitci.olay("gonderim_wifi", "acildi" to Bekci.wifiAc(c, true))
-        try {
-            for (i in 1..45) { if (internet()) break; kotlinx.coroutines.delay(1000) }
-            Durum.ekran { copy(gonderiliyor = false) }
-            if (!internet()) { Durum.ekran { copy(hata = "İnternete ulaşılamadı. iPhone'da Kişisel Erişim Noktası sayfasını açıp yeniden dene.") }; return }
+        val oldu = Internet.ile(c) {
             gonder(true)
-            kotlinx.coroutines.delay(2000)
-            for (i in 1..180) { if (!mesgul.get()) break; kotlinx.coroutines.delay(1000) }
-        } finally {
-            Durum.ekran { copy(gonderiliyor = false) }
-            if (Bekci.wifiKapatAcik(c)) Bekci.wifiAc(c, false)
+            delay(2000)
+            for (i in 1..180) { if (!mesgul.get()) break; delay(1000) }
         }
+        if (!oldu) Durum.ekran { copy(hata = Internet.YOK) }
     }
 
     fun gonder(elle: Boolean) {
