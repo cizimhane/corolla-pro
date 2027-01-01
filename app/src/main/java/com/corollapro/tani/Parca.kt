@@ -19,6 +19,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,9 @@ internal val Gece = Palet(Color(0xFF12161A), Color(0xFFF2F5F7), Color(0xFFAAB5BF
 internal val Gunduz = Palet(Color(0xFFE9ECEE), Color(0xFF14181C), Color(0xFF4A555F), Color(0x2E14181C), Color(0xFF14181C), Color(0xFFFFFFFF), Color(0xFFC3CCD4), Color(0xFFF6F8F9), Color(0x1414181C))
 internal val StopKirmizi = Color(0xFFFF5A4D)
 
+/** Satir yuksekligi tasarimdaki gibi aynen uygulanir; yoksa buyuk saat altindaki yaziyi asagi iter. */
+private val SatirBoyu = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
 /** Kucuk boylarda okunurlugu daha iyi olan kardes yazi tipi. */
 internal val RedHatText = FontFamily(Font(R.font.redhattext_duz, FontWeight.Normal), Font(R.font.redhattext_orta, FontWeight.Medium), Font(R.font.redhattext_kalin, FontWeight.SemiBold))
 
@@ -40,7 +44,7 @@ internal fun Yz(
     satir: Int = 1, hiza: TextAlign = TextAlign.Start, harf: Float = 0f, yukseklik: Float = 1.25f,
 ) = androidx.compose.material3.Text(
     s, m, maxLines = satir, overflow = TextOverflow.Ellipsis,
-    style = TextStyle(color = renk, fontSize = boy.sp, lineHeight = (boy * yukseklik).sp, letterSpacing = harf.sp, fontFamily = if (baslik) RedHat else RedHatText, fontWeight = kalin, textAlign = hiza),
+    style = TextStyle(color = renk, fontSize = boy.sp, lineHeight = (boy * yukseklik).sp, letterSpacing = harf.sp, fontFamily = if (baslik) RedHat else RedHatText, fontWeight = kalin, textAlign = hiza, lineHeightStyle = SatirBoyu),
 )
 
 @Composable

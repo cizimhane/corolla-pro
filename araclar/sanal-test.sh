@@ -18,8 +18,9 @@ P
 ); if [ -z "$k" ]; then echo "bulunamadi: $1" | tee -a $S; return 1; fi; adb shell input tap $k; }
 ekranda() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml | grep -qE "$1"; }
 adb root; sleep 3; adb wait-for-device
-adb shell wm size 1280x720; adb shell wm density 160; adb shell settings put system accelerometer_rotation 0
-adb shell settings put global policy_control immersive.full=* ; sleep 3
+adb shell wm size 1280x816; adb shell wm density 160; adb shell settings put system accelerometer_rotation 0
+sleep 3
+# Sanal cihazin 96 px alt cubugu cikinca uygulamaya aractaki gibi 1280x720 kalir.
 adb install -r apk/*.apk
 adb shell am start -W -n $P/.AnaSayfa | tee -a $S; sleep 8; cek 1-izinler
 bak "ilk acilista izin listesi" "ekranda 'izin eksik'"
@@ -49,7 +50,6 @@ bak "eski kisayol baglanti bolumune aciliyor" "ekranda 'öncelik ver'"
 adb shell svc data disable; adb shell svc wifi disable; sleep 4; dokun "Güncelleme"; sleep 1; dokun "Güncelle"; sleep 32; cek 3b-guncelleme
 bak "guncelle dugmesi internete kendisi baglaniyor" "ekranda 'son sürümü kullanıyorsun|hazır'"
 bak "is bitince wifi kapaniyor" "adb shell settings get global wifi_on | grep -q 0"
-adb shell svc data enable
 # ZLink yayinini taklit et
 adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; adb shell input keyevent HOME; sleep 2; cek 4-baglandi; bak 'ekran baglantiyi gosteriyor' "ekranda 'CarPlay bağlı'"
 olc() { adb shell "log -p i -t z-link '$1'"; }
@@ -59,7 +59,7 @@ bak 'surus olcumu gorunuyor' "ekranda '1,0 sn' && ekranda '1 kez'"
 bak 'carplay acikken hafif kayit' "adb shell ps -A -o ARGS | grep logcat | grep -q 'am_crash:I'"
 bak 'carplay acikken gps kapali' "! adb shell dumpsys location | grep -A3 'gps provider' | grep -q $P"
 adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 2; adb shell input keyevent HOME; sleep 1; cek 5-koptu; bak 'ekran kopmayi gosteriyor' "ekranda 'bağlı değil'"
-adb shell svc wifi disable; sleep 14; oku; bak 'yolda kopan carplay kendisi yeniden deniyor' "grep -q yeniden_baglan $O/olay.txt"
+adb shell svc wifi disable; sleep 14; oku; bak 'yolda kopan carplay kendisi yeniden deniyor' "grep -q yeniden_baglan $O/olay.txt"; adb shell svc data enable
 adb shell am start -f 0x10008000 -n $P/.AnaSayfa --es ornekKod 1 >/dev/null; sleep 3; cek 6-kod; dokun Vazgeç; sleep 1
 # Internetten CarPlay'e ve CarPlay'den internete tek dokunusla gecis
 adb shell svc wifi enable; sleep 9; adb shell input keyevent HOME; sleep 3; cek 5g-internette
@@ -79,9 +79,9 @@ sec Kokpit 6b-kokpit-gece-wifi-uyarisi; sec Stop 6c-stop-gece
 adb shell svc wifi disable; sleep 2
 sec Ufuk 6c-ufuk-gece; sec Stüdyo 6c-studyo-gece; sec Kokpit 6b-kokpit-gece; sec Çizgi 6c-cizgi-gece
 # Sistem cubugu yer kapladiginda tasma olmamali (aracta kullanilabilir yukseklik 662 olabilir)
-adb shell settings put global policy_control null; adb shell wm size 1280x662; sleep 3
+adb shell wm size 1280x758; sleep 3
 sec Kokpit 6k-kokpit-662; sec Stop 6k-stop-662; sec Çizgi 6k-cizgi-662
-adb shell wm size 1280x720; adb shell settings put global policy_control immersive.full=*; sleep 3; adb shell input keyevent HOME; sleep 1
+adb shell wm size 1280x816; sleep 3; adb shell input keyevent HOME; sleep 1
 # Baglanti ekrani: yalnizca baglanirken, geri viteste ve aramada asla
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell setprop sys.reverse.exit 1
 yay() { adb shell am broadcast -a com.zjinnova.zlink --es status $1 --es phoneMode carplay_wireless >/dev/null; }
@@ -184,7 +184,7 @@ if [ -f araclar/eski-surum.txt ]; then
   bak "guncel imzali surum calisiyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
   bak "imzali surumde cokme yok" "! adb logcat -d -b crash | grep -q $P"
   # Gercek GitHub kodu alinabiliyor mu (kod goruntuye ve kayda yazilmaz)
-  adb shell am start -n $P/.AnaEkran >/dev/null; sleep 2; dokun Güncelleme; sleep 1; dokun "GitHub'a bağlan"; sleep 8
+  adb shell am start -n $P/.AnaEkran >/dev/null; sleep 2; dokun Güncelleme || for i in 1 2 3 4 5; do dokun Atla; sleep 1; done; sleep 1; dokun "GitHub'a bağlan"; sleep 8
   bak 'github kodu aliniyor' "ekranda '[A-Z0-9]{4}-[A-Z0-9]{4}'"
 fi
 rm -f $O/u.xml

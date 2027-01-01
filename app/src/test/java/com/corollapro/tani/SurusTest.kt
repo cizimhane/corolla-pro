@@ -60,6 +60,7 @@ class SurusTest {
         val d = Durum.Ekran(kontaklar = listOf(kopuk))
         assertEquals("Telefon bağlı değil", durumYazisi(d, 100_000)); assertEquals("Telefon bağlanıyor", durumYazisi(d.copy(gecis = Yon.CARPLAY), 0))
         assertEquals("CarPlay bağlı", durumYazisi(d.copy(kontaklar = listOf(kopuk.copy(bagli = true))), 0))
+        assertEquals("Dönmek için dokun", carplayYazisi(d.copy(internet = true), 0)); assertEquals("Telefon bağlı değil", carplayYazisi(d, 100_000))
         assertNull(uyariBilgisi(d, null))
         val s = Surum(99, "9.9", "", "", "")
         assertEquals(Uyari.SURUM, uyariBilgisi(d.copy(yeniSurum = s), null)!!.third)

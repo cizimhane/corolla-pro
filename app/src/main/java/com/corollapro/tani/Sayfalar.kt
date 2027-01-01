@@ -91,7 +91,7 @@ internal fun RadyoSayfasi(p: Palet, i: Islem) {
                                 Yz(RadyoKural.yaziyla(k.frekans), 40, if (s) p.anaYazi else p.yazi, if (s) FontWeight.SemiBold else FontWeight.Medium, baslik = true, yukseklik = 1.1f)
                                 if (k.ad != null) Yz(k.ad, 24, if (s) p.anaSoluk else p.soluk)
                             }
-                            Dikey(p)
+                            if (k != h.kayitli.last()) Dikey(p)
                         }
                     }
                 }

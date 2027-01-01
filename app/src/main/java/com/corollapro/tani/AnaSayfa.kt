@@ -223,8 +223,8 @@ internal fun TamOlcek(icerik: @Composable BoxScope.() -> Unit) = BoxWithConstrai
 @Composable
 internal fun AnaSayfaEkrani(d: Durum.Ekran, tema: Tema, sayfa: Sayfa, bolum: Bolum, bildiri: String?, izinSurum: Int, onde: Boolean, i: Islem) {
     var simdi by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    // Ekran arkadayken saat de durur; dakika basinda bir kez yenilenir.
-    LaunchedEffect(onde) { while (onde) { simdi = System.currentTimeMillis(); delay(60_000 - simdi % 60_000 + 20) } }
+    // Ekran arkadayken saat de durur. Kontakta saat sonradan duzeltilebildigi icin uzun uyunmaz; yalnizca dakika degisince yeniden cizilir.
+    LaunchedEffect(onde) { while (onde) { val t = System.currentTimeMillis(); if (t / 60_000 != simdi / 60_000) simdi = t; delay(minOf(3_000, 60_000 - t % 60_000 + 20)) } }
     val dakika = simdi / 60_000
     val gunduz = remember(dakika) { Calendar.getInstance(TimeZone.getTimeZone("GMT+3")).run { Karar.gunduzMu(get(Calendar.DAY_OF_YEAR), get(Calendar.HOUR_OF_DAY) + get(Calendar.MINUTE) / 60.0) } }
     val saat = remember(dakika) { SimpleDateFormat("HH:mm", Locale.US).format(Date(simdi)) }
@@ -234,8 +234,8 @@ internal fun AnaSayfaEkrani(d: Durum.Ekran, tema: Tema, sayfa: Sayfa, bolum: Bol
     val durum = durumYazisi(d, SystemClock.elapsedRealtime())
     val serit: @Composable (Modifier) -> Unit = { m -> uyariBilgisi(d, bildiri)?.let { (s, dugme, u) -> UyariSeridi(s, dugme, m) { u?.let(i.uyari) } } }
     if (sayfa == Sayfa.EV) when (tema) {
-        Tema.CIZGI -> return EvCizgi(d, p, sahne, saat, tarih, durum, i, serit)
-        Tema.STOP -> return EvStop(d, p, sahne, saat, tarih, durum, i, serit)
+        Tema.CIZGI -> return EvCizgi(d, p, sahne, saat, tarih, carplayYazisi(d, SystemClock.elapsedRealtime()), i, serit)
+        Tema.STOP -> return EvStop(d, p, sahne, saat, tarih, carplayYazisi(d, SystemClock.elapsedRealtime()), i, serit)
         Tema.KOKPIT -> Unit
         else -> return EskiEv(d, tema, gunduz, saat, tarih, i, serit)
     }
