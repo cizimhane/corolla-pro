@@ -55,7 +55,7 @@ class AnaEkran : ComponentActivity() {
     private fun atla(no: Int) { getPreferences(MODE_PRIVATE).edit().putBoolean("atla$no", true).apply(); yenile++ }
 
     private fun adimlar(@Suppress("UNUSED_PARAMETER") tetik: Int): List<Adim> = listOf(
-        Adim("Kullanım erişimi", "ZLink'in ne zaman açıldığını görmek için gerekli. Açılan listede Corolla Tanı'yı seçip izni aç.", "İzin sayfasını aç", Izinler.kullanim(this), atlandi(0), { Izinler.kullanimAc(this) }, { atla(0) }),
+        Adim("Kullanım erişimi", "ZLink'in ne zaman açıldığını görmek için gerekli. Açılan listede Corolla Tanı'yı seçip izni aç.", "İzin sayfasını aç", Izinler.kullanim(this) || SistemKaydi.izinVar(this), atlandi(0), { Izinler.kullanimAc(this) }, { atla(0) }),
         Adim("Arka planda çalışma", "Kayıt yarıda kesilmesin diye pil kısıtlamasını kaldır.", "İzin ver", Izinler.pil(this), atlandi(1), { Izinler.pilAc(this) }, { atla(1) }),
         Adim("GPS ölçümü", "Yalnızca uydu sayısı ve doğruluk ölçülür. Nerede olduğun kaydedilmez.", "İzin ver", Izinler.konum(this), atlandi(2), { konumIste.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, { atla(2) }),
         Adim("GitHub bağlantısı", "Kayıtlar yalnızca senin gizli deponuna gider. Ekranda çıkan kodu iPhone'dan gireceksin.", "Kodu göster", gitHub.bagli, atlandi(3), ::baglan, { atla(3) }),

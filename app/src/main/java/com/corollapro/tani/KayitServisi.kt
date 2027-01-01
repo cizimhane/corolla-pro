@@ -43,10 +43,10 @@ import java.net.Inet4Address
 /** Kontak boyunca arka planda calisir; hicbir ekranin ustune pencere acmaz. */
 class KayitServisi : Service() {
     private val kapsam = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val sistem by lazy { SistemKaydi(this) }
+    private val sistem by lazy { SistemKaydi(this) { p -> if (!Izinler.kullanim(this)) ondeDegisti(p, null, SystemClock.elapsedRealtime(), System.currentTimeMillis()) } }
     private val gonderici by lazy { Gonderici(this, (application as TaniUygulamasi).gitHub) }
     private var kuruldu = false
-    private var onPlan = ""
+    @Volatile private var onPlan = ""
     private val baglar = ArrayList<BroadcastReceiver>()
     private var agDinleyici: ConnectivityManager.NetworkCallback? = null
 
@@ -184,6 +184,15 @@ class KayitServisi : Service() {
     }
 
     // --- On plandaki uygulama ---
+    /** Kullanim erisimi yoksa ayni bilgi sistem kaydindan gelir. */
+    @Synchronized
+    private fun ondeDegisti(paket: String, ekran: String?, gecenMs: Long, duvarMs: Long) {
+        if (paket != onPlan) Kayitci.olay("on_plan", "paket" to paket, "ekran" to ekran, "an" to Kayitci.zaman(duvarMs))
+        onPlan = paket
+        Durum.ekran { copy(zlinkOnde = paket == ZLINK) }
+        if (paket == ZLINK) Durum.degistir(this) { if (gecenMs >= (simdiki?.basMs ?: 0)) zlinkOnde(gecenMs) }
+    }
+
     private suspend fun onPlanDongusu() {
         val y = getSystemService(UsageStatsManager::class.java)
         var son = System.currentTimeMillis() - SystemClock.elapsedRealtime().coerceAtMost(120_000)
@@ -196,13 +205,7 @@ class KayitServisi : Service() {
                     o.getNextEvent(e)
                     @Suppress("DEPRECATION")
                     if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND && e.packageName != null) {
-                        if (e.packageName != onPlan) Kayitci.olay("on_plan", "paket" to e.packageName, "ekran" to e.className, "an" to Kayitci.zaman(e.timeStamp))
-                        onPlan = e.packageName
-                        Durum.ekran { copy(zlinkOnde = onPlan == ZLINK) }
-                        if (onPlan == ZLINK) {
-                            val an = SystemClock.elapsedRealtime() - (simdi - e.timeStamp).coerceAtLeast(0)
-                            Durum.degistir(this) { if (an >= (simdiki?.basMs ?: 0)) zlinkOnde(an) }
-                        }
+                        ondeDegisti(e.packageName, e.className, SystemClock.elapsedRealtime() - (simdi - e.timeStamp).coerceAtLeast(0), e.timeStamp)
                     }
                 }
                 son = simdi

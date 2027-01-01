@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 
 /** READ_LOGS izni verilmisse ZLink, Wi-Fi ve cokme satirlarini suzerek kaydeder. */
-class SistemKaydi(private val c: Context) {
+class SistemKaydi(private val c: Context, private val onPlan: (String) -> Unit) {
     private var is_: Thread? = null
     @Volatile private var surec: Process? = null
     @Volatile private var dur = false
@@ -32,7 +32,8 @@ class SistemKaydi(private val c: Context) {
                 if (dur) break
                 val simdi = System.currentTimeMillis()
                 if (simdi / 60_000 != dakika) { dakika = simdi / 60_000; sayi = 0 }
-                if (suz.containsMatchIn(s) && sayi++ < 3000) tampon += s.take(600)
+                if ("wm_set_resumed_activity" in s && yeni(s, simdi)) onde.find(s)?.let { onPlan(it.groupValues[1]) }
+                if (suz.containsMatchIn(s) && !gurultu.containsMatchIn(s) && sayi++ < 3000) tampon += s.take(600)
                 if (tampon.size >= 200 || (tampon.isNotEmpty() && simdi - sonYazma > 2000)) {
                     Kayitci.sistemSatirlari(tampon.toList())
                     Regex("""^\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}""").find(tampon.last())?.let { ayar.edit().putString("son", it.value).apply() }
@@ -42,10 +43,20 @@ class SistemKaydi(private val c: Context) {
         }
     }
 
+    /** Gecmis satirlar degil, yalnizca son on saniye canli sayilir. */
+    private fun yeni(s: String, simdi: Long) = runCatching {
+        val yil = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        val t = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US).parse("$yil-${s.take(18)}")!!.time
+        simdi - t in -2_000..10_000
+    }.getOrDefault(false)
+
     fun durdur() { dur = true; surec?.destroy() }
 
     companion object {
         fun izinVar(c: Context) = c.checkSelfPermission(Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED
+        private val onde = Regex("""wm_set_resumed_activity:\s*\[\d+,([\w.]+)/""")
+        /** Isimize yaramayan ya da kisi bilgisi tasiyabilen satirlar. */
+        val gurultu = Regex("avc: denied|NotificationIconArea|BroadcastQueue|input_interaction|\\bpbap|phonebook|CLIP:|CLCC:|CNUM:|sysui_multi_action|am_wtf", RegexOption.IGNORE_CASE)
         val suz = Regex(
             "zlink|zjinnova|z-link|\\bzj_|carplay|iap2|airplay|link_mode|gocsdk|hostapd|wpa_supplicant|Wifi(Service|ClientMode|Native|P2p|Ap)|SoftAp|" +
                 "ConnectivityService|NetworkAgent|BluetoothAdapter|a2dp|hfp|headsetclient|AndroidRuntime|FATAL|ANR in|am_kill|am_proc_died|am_crash|" +
