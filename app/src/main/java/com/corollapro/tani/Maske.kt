@@ -26,6 +26,9 @@ object Maske {
         .digest(("corolla" + s).toByteArray()).take(3).joinToString("") { "%02x".format(it) }
 
     private val hassas = Regex("serial|imei|imsi|iccid|macaddr|bdaddr|wifi.*mac|phone|operator.numeric|token|password", RegexOption.IGNORE_CASE)
-    fun adAnahtari(k: String) = k.contains("name", true) && !k.contains("package", true) && !k.contains("class", true)
+    private val ekHassas = Regex("number|contact|address|serial|imei|mac$|token|password|ssid|(?<!package)(?<!class)name$", RegexOption.IGNORE_CASE)
+
+    /** Yayin eklerinde kisisel olabilecek alanlar. phoneMode gibi teknik alanlar acik kalir. */
+    fun ekGizli(k: String) = ekHassas.containsMatchIn(k)
     fun hassasAnahtar(k: String) = hassas.containsMatchIn(k)
 }

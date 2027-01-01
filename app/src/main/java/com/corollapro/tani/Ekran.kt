@@ -109,8 +109,8 @@ private fun Kurulum(l: List<Adim>, sira: Int) = Column(Modifier.fillMaxSize().cl
 @Composable
 private fun Test(d: Durum.Ekran, wifi: () -> Unit) = Column(Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp)).background(Cam).padding(28.dp)) {
     val (baslik, yazi) = when {
-        d.sayacKapali < HEDEF -> "Wi-Fi'sız deneme" to "Ekranı iPhone'un Wi-Fi'ından çıkar, sonra aracı normal kullan. Her kontak kendiliğinden sayılır."
-        d.sayacAcik < HEDEF -> "Wi-Fi'lı deneme" to "Ekranı iPhone'un Wi-Fi'ına bağla, sonra aracı normal kullan. Her kontak kendiliğinden sayılır."
+        d.sayacKapali < HEDEF -> "Wi-Fi'sız deneme" to "Ekranı iPhone'un Wi-Fi'ından çıkar ve aracı her zamanki gibi kullan."
+        d.sayacAcik < HEDEF -> "Wi-Fi'lı deneme" to "Ekranı iPhone'un Wi-Fi'ına bağla ve aracı her zamanki gibi kullan."
         else -> "Test tamam" to "On kontak kaydedildi. Kayıtları gönder ve Claude'a haber ver."
     }
     Metin(baslik, 34, kalin = FontWeight.SemiBold)

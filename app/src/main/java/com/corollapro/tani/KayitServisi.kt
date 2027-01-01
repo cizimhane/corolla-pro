@@ -142,7 +142,7 @@ class KayitServisi : Service() {
     }
 
     @Suppress("DEPRECATION")
-    private fun ekler(i: Intent): String = i.extras?.let { b -> b.keySet().joinToString("; ") { k -> if (Maske.hassasAnahtar(k) || Maske.adAnahtari(k)) "$k=<gizli>" else "$k=${b.get(k)}" } }.orEmpty().take(800)
+    private fun ekler(i: Intent): String = i.extras?.let { b -> b.keySet().joinToString("; ") { k -> if (Maske.ekGizli(k)) "$k=<gizli>" else "$k=${b.get(k)}" } }.orEmpty().take(800)
 
     @Suppress("DEPRECATION")
     private fun yayinlariDinle() {

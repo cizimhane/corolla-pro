@@ -13,8 +13,8 @@ android {
         minSdk = 26
         // Arac ekrani Android 12. Arka plan kisitlari daha az oldugu icin 30 hedefleniyor.
         targetSdk = 30
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         // Istemci kimligi gizli degildir; tek basina hicbir yetki vermez.
         buildConfigField("String", "GITHUB_ISTEMCI", "\"Iv23liM8FsHLdRMvGb6P\"")
         buildConfigField("String", "KAYIT_DEPOSU", "\"cizimhane/corolla-kayit\"")

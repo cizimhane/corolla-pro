@@ -25,7 +25,8 @@ class MaskeTest {
     }
 
     @Test fun `cihaz adi tasiyan alanlar taninir`() {
-        assertTrue(Maske.adAnahtari("phoneName")); assertFalse(Maske.adAnahtari("packageName")); assertFalse(Maske.adAnahtari("status"))
+        listOf("phoneName", "callNumber", "btMac", "deviceName", "contact", "ssid").forEach { assertTrue(it, Maske.ekGizli(it)) }
+        listOf("phoneMode", "status", "command", "packageName", "className", "page", "feature").forEach { assertFalse(it, Maske.ekGizli(it)) }
     }
 
     @Test fun `ayni cihaz ayni izi verir`() {
