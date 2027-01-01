@@ -112,7 +112,7 @@ class AnaSayfa : ComponentActivity() {
 
     private fun surusBolumSec(b: SurusBolum) { surusBolum = b; Yol.basla(this) }
 
-    override fun onRequestPermissionsResult(kod: Int, izinler: Array<out String>, sonuc: IntArray) { super.onRequestPermissionsResult(kod, izinler, sonuc); Yol.basla(this) }
+    override fun onRequestPermissionsResult(kod: Int, izinler: Array<String>, sonuc: IntArray) { super.onRequestPermissionsResult(kod, izinler, sonuc); Yol.basla(this) }
 
     /** Kontagin ilk acilisinda bir kez; CarPlay'i bekletmez, geri viteste hic gorunmez. */
     private fun acilisBak() {
