@@ -1,7 +1,7 @@
 {
- "kod": 9,
- "ad": "0.4.0",
+ "kod": 10,
+ "ad": "0.5.0",
  "adres": "https://raw.githubusercontent.com/cizimhane/corolla-pro/gh-pages/CorollaTani.apk",
- "sha256": "83faa12f0acdc13921fe95a93455fecb506b5e83c1b6d67d8d8cdd9aa4bb5110",
- "notlar": "Yeni koyu radyo, tek dokunuşla yansıtma, internet düğmesi düzeltildi."
+ "sha256": "fe5437918de82533a454079fa730cc276f807cd007eacddd81bd4c576f0be7f4",
+ "notlar": "İnternet ve Yansıt tek dokunuşla çalışır. Geri viteste müzik sürer. CarPlay doğru telefonu arar."
 }
