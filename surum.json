@@ -1,7 +1,7 @@
 {
- "kod": 7,
- "ad": "0.3.0",
+ "kod": 8,
+ "ad": "0.3.1",
  "adres": "https://raw.githubusercontent.com/cizimhane/corolla-pro/gh-pages/CorollaTani.apk",
- "sha256": "749e668d6833112a5bce413f4ab7250e4a400d583cf15a75a6015c75bf35c305",
- "notlar": "Tek dokunuşla CarPlay ve internet geçişi, seçilebilir üç ana ekran."
+ "sha256": "22654d90d342b3842e1155c6cadcaef45f5ff140e8e5fdbe1dabcf407fc5a7dd",
+ "notlar": "ZLink bağlanırken sade ekran. Geri viteste ve aramada çıkmaz."
 }
