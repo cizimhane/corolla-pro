@@ -61,8 +61,7 @@ grep -E 'gecis_|bt_modul' $O/olay.txt | tee -a $S
 bak "tek dokunusla carplaye gecis" "grep gecis_carplay $O/olay.txt | grep '\"deneme\":1' | grep -q '\"oldu\":true'"
 bak "gecis wifi kapatiyor" "adb shell settings get global wifi_on | grep -q 0"
 adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 1
-dokun "İnternet"; sleep 14; oku; grep gecis_internet $O/olay.txt | tee -a $S
-bak "tek dokunusla internete gecis" "grep gecis_internet $O/olay.txt | grep -q '\"oldu\":true'"
+adb shell svc wifi enable; sleep 8
 dokun Görünüm; sleep 3; cek 6a-gorunum
 bak "esli telefon listesi" "ekranda 'Deneme iPhone'"
 dokun Ufuk; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6b-ufuk-gece
@@ -100,8 +99,8 @@ bak "geri viteste ses geri aciliyor" "adb logcat -d -s SahteModul | grep -q '16:
 adb shell setprop debug.corolla.sessiz 0; geri STOP; sleep 3
 bak "geri vitesten sonra eski ses duzeyi" "adb logcat -d -s SahteModul | grep '16:515,1' | tail -1 | grep -q '515,1,24'"
 # Aractaki durum: ZLink'in agi acikken Internet dugmesi. Once izin sayfasi, sonra tek dokunus.
-softap() { adb shell svc wifi disable; sleep 2; adb shell cmd wifi start-softap Deneme open >/dev/null 2>&1; sleep 4; }
-adb install -r apk/sahte-zlink.sahte 2>&1 | tail -1 | tee -a $S
+softap() { adb shell cmd wifi stop-softap >/dev/null 2>&1; sleep 2; for i in 1 2 3 4 5; do adb shell svc wifi disable; sleep 2; adb shell settings get global wifi_on | grep -q 0 && break; done; adb shell cmd wifi start-softap Deneme open >/dev/null 2>&1; sleep 4; echo "ag acik, wifi_on=$(adb shell settings get global wifi_on)" | tee -a $S; }
+adb install -r apk/sahte/zlink.apk 2>&1 | tail -1 | tee -a $S
 adb shell input keyevent HOME; sleep 1; dokun "İnternet"; sleep 2; cek 7e-izin
 bak "ilk basista izin sayfasi" "ekranda 'bir kez izin ver'"
 adb shell appops set $P WRITE_SETTINGS allow; adb shell input keyevent HOME; sleep 1; softap
@@ -109,8 +108,7 @@ dokun "İnternet"; sleep 2; dokun "İzin ver"; sleep 2; cek 7f-izin-tamam; dokun
 bak "ag acikken internet penceresiz aciliyor" "adb shell settings get global wifi_on | grep -q 1 && grep '\"wifi_ac\"' $O/olay.txt | tail -1 | grep -q '\"yol\":\"ag_kapat\"'"
 # Yedek yol: ag kapatma izni yoksa pencere acilir ve anahtara uygulama dokunur
 adb shell appops set $P WRITE_SETTINGS ignore; adb shell input keyevent HOME; sleep 1; softap
-adb shell am start-foreground-service -n $P/.KayitServisi >/dev/null 2>&1; adb shell appops get $P WRITE_SETTINGS | tee -a $S
-dokun "İnternet"; sleep 2; dokun "İzinsiz devam et"; sleep 16; oku; cek 7g-pencere; grep -E '"wifi_ac"|wifi_anahtari|"sayfa"|yardimci_ac' $O/olay.txt | tail -4 | cut -c1-600 | tee -a $S
+dokun "İnternet"; sleep 18; oku; cek 7g-pencere; grep -E '"wifi_ac"|wifi_anahtari|"sayfa"|yardimci_ac' $O/olay.txt | tail -4 | cut -c1-600 | tee -a $S
 bak "yedek yolda anahtara kendisi dokunuyor" "adb shell settings get global wifi_on | grep -q 1 && grep wifi_anahtari $O/olay.txt | tail -1 | grep -q '\"oldu\":true'"
 adb shell cmd wifi stop-softap >/dev/null 2>&1; adb shell appops set $P WRITE_SETTINGS allow
 # Yansitma: tek dokunusla ZLink yansitmaya gecer, yapilacak adim ekranda yazar

@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p cikti && echo "${{ github.sha }} ${{ job.status }}" > cikti/durum.txt
           cp app/build/outputs/apk/release/*.apk cikti/imzasiz.apk || true
-          mkdir -p paket && cp app/build/outputs/apk/debug/*.apk paket/ && cp sahte/build/outputs/apk/debug/*.apk paket/sahte-zlink.sahte || true
+          mkdir -p paket/sahte && cp app/build/outputs/apk/debug/*.apk paket/ && cp sahte/build/outputs/apk/debug/*.apk paket/sahte/zlink.apk || true
           cp app/build/reports/lint-results-debug.txt cikti/lint.txt || true
           cp "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/lib/apksigner.jar" cikti/ || true
           python3 - <<'P'
@@ -36,7 +36,7 @@ jobs:
           P
       - uses: actions/upload-artifact@v4
         if: success()
-        with: { name: debug-apk, path: paket/*, retention-days: 3 }
+        with: { name: debug-apk, path: paket, retention-days: 3 }
       - name: Sonuc dalina yaz
         if: always()
         run: |
