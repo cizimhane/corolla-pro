@@ -38,6 +38,8 @@ object Gecis {
     fun sira(liste: List<EsliTelefon>, sonIz: String?, secili: String?, iz: (String) -> String): List<EsliTelefon> =
         liste.sortedBy { if (sonIz != null && iz(it.adres) == sonIz) 0 else if (it.adres == secili) 1 else 2 }
 
+    fun yayinAdi(c: Context, ad: String) { if (Durum.akis.value.yayinAdi == ad) return; tercih(c).edit().putString("yayinAdi", ad).apply(); Durum.ekran { copy(yayinAdi = ad) } }
+
     /** Ekran bir telefona baglaninca cagrilir; adresin kendisi degil ozeti saklanir. */
     fun telefonBaglandi(c: Context, adres: String) { val i = Maske.iz(adres); if (tercih(c).getString("sonIz", null) != i) tercih(c).edit().putString("sonIz", i).apply() }
 
@@ -135,7 +137,7 @@ object Gecis {
             fun kipte() = Karar.kipYanlis(d().zlinkKip)
             fun rehber(s: String?) = Durum.ekran { copy(rehber = s) }
             suspend fun bekle(ms: Long, f: () -> Boolean): Boolean { var g = 0L; while (g < ms) { if (f()) return true; delay(100); g += 100 }; return f() }
-            Durum.ekran { copy(yansitma = true, yansiyor = false, gecis = null, gecisOlmadi = false, hata = null, yayinAdi = if (kipte()) yayinAdi else null) }
+            Durum.ekran { copy(yansitma = true, yansiyor = false, gecis = null, gecisOlmadi = false, hata = null, yayinAdi = yayinAdi ?: tercih(c).getString("yayinAdi", null)) }
             try {
                 rehber("Yansıtma hazırlanıyor")
                 val wifi = Internet.wifiAc(c)
@@ -152,8 +154,11 @@ object Gecis {
                     rehber("iPhone'da Kişisel Erişim Noktası sayfasını aç ya da kabloyu tak.")
                     bekle(90_000) { Internet.varMi(c) || d().yansiyor || !d().yansitma || (d().usbBagli) }
                 }
-                if (!d().yansiyor && d().yansitma) rehber("iPhone'da Denetim Merkezi'ni aç, Ekran Yansıtma'ya dokun, ${d().yayinAdi?.let { "“$it”" } ?: "araç ekranının adını"} seç. Kabloda yalnızca Güven'e dokun.")
-                val geldi = bekle(120_000) { d().yansiyor || !d().yansitma || d().rehber == null } && d().yansiyor
+                // ZLink yayin adini tur degistikten birkac saniye sonra duyurur.
+                bekle(5_000) { d().yayinAdi != null || d().yansiyor || !d().yansitma }
+                fun adim() = "iPhone'da Denetim Merkezi'ni aç, Ekran Yansıtma'ya dokun, ${d().yayinAdi?.let { "“$it”" } ?: "araç ekranının adını"} seç. Kabloda yalnızca Güven'e dokun."
+                if (!d().yansiyor && d().yansitma) rehber(adim())
+                val geldi = bekle(120_000) { if (d().rehber != null && d().rehber != adim()) rehber(adim()); d().yansiyor || !d().yansitma || d().rehber == null } && d().yansiyor
                 Kayitci.olay("yansit", "secildi" to secildi, "wifi" to wifi, "internet" to Internet.varMi(c), "adBilinen" to (d().yayinAdi != null), "geldi" to geldi, "ms" to SystemClock.elapsedRealtime() - t0)
             } finally { rehber(null) }
         }

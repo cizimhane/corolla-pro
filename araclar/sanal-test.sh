@@ -98,6 +98,7 @@ adb shell setprop debug.corolla.sessiz 1; geri START; sleep 5; oku; grep '"ses_g
 bak "geri viteste ses geri aciliyor" "adb logcat -d -s SahteModul | grep -q '16:515,0,0' && adb logcat -d -s SahteModul | grep -q '16:515,1,20'"
 adb shell setprop debug.corolla.sessiz 0; geri STOP; sleep 3
 bak "geri vitesten sonra eski ses duzeyi" "adb logcat -d -s SahteModul | grep '16:515,1' | tail -1 | grep -q '515,1,24'"
+adb shell svc data disable
 # Aractaki durum: ZLink'in agi acikken Internet dugmesi. Once izin sayfasi, sonra tek dokunus.
 softap() { adb shell cmd wifi stop-softap >/dev/null 2>&1; sleep 2; for i in 1 2 3 4 5; do adb shell svc wifi disable; sleep 2; adb shell settings get global wifi_on | grep -q 0 && break; done; adb shell cmd wifi start-softap Deneme open >/dev/null 2>&1; sleep 4; echo "ag acik, wifi_on=$(adb shell settings get global wifi_on)" | tee -a $S; }
 adb install -r apk/sahte/zlink.apk 2>&1 | tail -1 | tee -a $S
@@ -114,13 +115,14 @@ adb shell cmd wifi stop-softap >/dev/null 2>&1; adb shell appops set $P WRITE_SE
 # Yansitma: tek dokunusla ZLink yansitmaya gecer, yapilacak adim ekranda yazar
 adb shell svc wifi enable; sleep 6; adb shell input keyevent HOME; sleep 1; dokun Yansıt; sleep 14; cek 7h-yansit; oku; grep -E 'zlink_sec|"sayfa"' $O/olay.txt | tail -2 | cut -c1-500 | tee -a $S
 bak "yansit tek dokunusla zlinki yansitmaya aliyor" "grep zlink_sec $O/olay.txt | tail -1 | grep -q '\"oldu\":true'"
+grep -o '"adBilinen":[a-z]*' $O/olay.txt | tail -1 | tee -a $S
 bak "iphone adimi ekranda yaziyor" "adb shell dumpsys window windows | grep -q CorollaRehber"
 adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode airplay_wireless >/dev/null; sleep 1.5
 bak "goruntu gelince yazi kalkiyor" "! adb shell dumpsys window windows | grep -q CorollaRehber"
 yay DISCONNECT; adb shell am broadcast -a com.zjinnova.zlink --es status MAIN_PAGE_SHOW --es phoneMode mirror >/dev/null
 adb shell input keyevent HOME; sleep 2; dokun "CarPlay'e geç" || dokun "CarPlay'i aç"; sleep 9; oku; grep zlink_sec $O/olay.txt | tail -1 | tee -a $S
 bak "yansitmadan carplaye tek dokunusla donus" "grep zlink_sec $O/olay.txt | tail -1 | grep '\"yansitma\":false' | grep -q '\"oldu\":true'"
-adb uninstall com.zjinnova.zlink >/dev/null; adb shell svc wifi disable
+adb uninstall com.zjinnova.zlink >/dev/null; adb shell svc wifi disable; adb shell svc data enable
 adb shell am force-stop $P; sleep 1; adb shell input keyevent HOME; sleep 6
 # Yanlis kip uyarisi ve uygulama listesi
 adb shell input keyevent HOME; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode mirror >/dev/null; sleep 2; cek 5b-kip-uyarisi

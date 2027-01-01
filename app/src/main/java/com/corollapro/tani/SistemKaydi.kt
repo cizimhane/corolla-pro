@@ -43,7 +43,7 @@ class SistemKaydi(
                 // Bu yayin yalnizca ZLink'e gittigi icin kayittan izlenir.
                 if ("ACKCAR_ST" in s && yeni(s, simdi)) geri("BACKCAR_START" in s)
                 // iPhone'un Ekran Yansitma listesinde gorecegi ad ve en son baglanan telefon; ikisi de yalnizca cihazda kalir.
-                if ("advertiser name" in s) s.substringAfter("advertiser name").trimStart(' ', ':').trim().take(40).takeIf { it.isNotEmpty() }?.let { ad -> Durum.ekran { copy(yayinAdi = ad) } }
+                if ("advertiser name" in s) s.substringAfter("advertiser name").trimStart(' ', ':').trim().take(40).takeIf { it.isNotEmpty() }?.let { ad -> Gecis.yayinAdi(c, ad) }
                 if ("send_hfp_connect_status" in s) baglanan.find(s)?.let { Gecis.telefonBaglandi(c, it.groupValues[1]) }
                 if ("am_crash" in s && yeni(s, simdi)) coken.find(s)?.let { cokme(it.groupValues[1]) }
                 // Servis baslamadan onceki CarPlay durumunu gecmisten tamamla.
