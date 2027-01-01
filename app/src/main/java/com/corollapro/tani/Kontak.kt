@@ -54,7 +54,8 @@ data class Nabiz(val acilisSayisi: Int, val gecenMs: Long, val ayiktaMs: Long)
 /** Android'e bagli olmayan karar mantigi; birim testleri burayi sinar. */
 class KontakDefteri(gecmis: List<Kontak> = emptyList(), private val sinir: Int = 60) {
     private val liste = gecmis.toMutableList()
-    val hepsi: List<Kontak> get() = liste.toList()
+    /** Kopya doner; ekran ancak farkli bir nesne gorurse yenilenir. */
+    val hepsi: List<Kontak> get() = liste.map { it.copy() }
     val simdiki: Kontak? get() = liste.lastOrNull()
 
     fun yeniKontakMi(onceki: Nabiz?, simdi: Nabiz): String? = when {

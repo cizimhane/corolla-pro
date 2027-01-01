@@ -44,6 +44,15 @@ class KontakTest {
         assertTrue(KontakDefteri.oku("{bozuk").hepsi.isEmpty())
     }
 
+    @Test fun `disari verilen liste sonradan degismez`() {
+        val d = KontakDefteri()
+        d.basla("a", 0, 0, "x")
+        val once = d.hepsi
+        d.carplay(true, 9_000, "yayin")
+        assertNotEquals(once, d.hepsi)
+        assertEquals("acilmadi", once.single().sonuc)
+    }
+
     @Test fun `zlink durumu`() {
         assertEquals(true, KontakDefteri.zlinkDurumu(listOf("carplay", "CONNECTED")))
         assertEquals(false, KontakDefteri.zlinkDurumu(listOf("DISCONNECT")))
