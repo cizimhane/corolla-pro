@@ -36,7 +36,7 @@ import java.util.Locale
 
 class Adim(val baslik: String, val aciklama: String, val dugme: String, val tamam: Boolean, val atlandi: Boolean, val ac: () -> Unit, val atla: () -> Unit)
 
-private val RedHat = FontFamily(Font(R.font.redhat_light, FontWeight.Light), Font(R.font.redhat_medium, FontWeight.Medium), Font(R.font.redhat_semibold, FontWeight.SemiBold))
+internal val RedHat = FontFamily(Font(R.font.redhat_light, FontWeight.Light), Font(R.font.redhat_medium, FontWeight.Medium), Font(R.font.redhat_semibold, FontWeight.SemiBold))
 private val Yazi = Color(0xFFF4F6F8)
 private val Ikincil = Color(0xFFB4BEC7)
 private val Cam = Color(0xC7242A31)
@@ -45,9 +45,17 @@ private val Iyi = Color(0xFF7FD3A0)
 private val Dikkat = Color(0xFFF2B84B)
 private val Kotu = Color(0xFFF0897B)
 
+internal val LocalYazi = androidx.compose.runtime.staticCompositionLocalOf<FontFamily> { RedHat }
+
+/** Cihazin yazi olcegi 0,85. Surus icin secilen en kucuk boylar bozulmasin diye olcek 1 sayilir. */
+@Composable
+internal fun SabitOlcek(icerik: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
+    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(androidx.compose.ui.platform.LocalDensity.current.density, 1f), content = icerik,
+)
+
 @Composable
 internal fun Metin(s: String, boy: Int, renk: Color = Yazi, kalin: FontWeight = FontWeight.Medium, m: Modifier = Modifier, satir: Int = Int.MAX_VALUE, hiza: TextAlign = TextAlign.Start) =
-    Text(s, m, style = TextStyle(color = renk, fontSize = boy.sp, lineHeight = (boy * 1.3f).sp, fontFamily = RedHat, fontWeight = kalin, textAlign = hiza), maxLines = satir, overflow = TextOverflow.Ellipsis)
+    Text(s, m, style = TextStyle(color = renk, fontSize = boy.sp, lineHeight = (boy * 1.3f).sp, fontFamily = LocalYazi.current, fontWeight = kalin, textAlign = hiza), maxLines = satir, overflow = TextOverflow.Ellipsis)
 
 @Composable
 private fun Dugme(s: String, m: Modifier = Modifier, ana: Boolean = false, acik: Boolean = true, tikla: () -> Unit) = Box(

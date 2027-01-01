@@ -73,6 +73,10 @@ class KayitServisi : Service() {
         sistem.basla()
         when (i?.action) {
             GONDER -> kapsam.launch(Dispatchers.IO) { gonderici.wifiIleGonder() }
+            CARPLAY -> Gecis.baslat(this, kapsam, Yon.CARPLAY, false)
+            KONTAK_CARPLAY -> Gecis.baslat(this, kapsam, Yon.CARPLAY, true)
+            INTERNET -> Gecis.baslat(this, kapsam, Yon.INTERNET, false)
+            TELEFONLAR -> Gecis.telefonlariTazele(this, kapsam)
         }
         return START_STICKY
     }
@@ -82,7 +86,7 @@ class KayitServisi : Service() {
         y.createNotificationChannel(NotificationChannel("kayit", "Kayıt", NotificationManager.IMPORTANCE_LOW))
         val p = PendingIntent.getActivity(this, 0, Intent(this, AnaEkran::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "kayit").setSmallIcon(R.drawable.ic_bildirim)
-            .setContentTitle("Corolla Tanı").setContentText("Kontak kaydı açık").setContentIntent(p).setOngoing(true).build()
+            .setContentTitle("Corolla Pro").setContentText("Kontak kaydı açık").setContentIntent(p).setOngoing(true).build()
     }
 
     private fun kur(neden: String) {
@@ -170,6 +174,7 @@ class KayitServisi : Service() {
             Kayitci.olay("zlink_yayin", "eylem" to i.action, "ekler" to ekler(i))
             val d = i.extras?.keySet().orEmpty().mapNotNull { k -> i.extras?.get(k)?.toString() }
             i.getStringExtra("phoneMode")?.takeIf { it.isNotBlank() }?.let { Durum.kip(this, it) }
+            if ("ACTION_ZJ_PHONEFOUND" in d) Durum.ekran { copy(telefonBulunduMs = SystemClock.elapsedRealtime()) }
             KontakDefteri.zlinkDurumu(d)?.let { b -> Durum.degistir(this) { carplay(b, it, "yayin") } }
         }
         dinle(Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_SHUTDOWN, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED) {
@@ -293,6 +298,10 @@ class KayitServisi : Service() {
 
     companion object {
         const val GONDER = "gonder"
+        const val CARPLAY = "carplay"
+        const val KONTAK_CARPLAY = "kontak_carplay"
+        const val INTERNET = "internet"
+        const val TELEFONLAR = "telefonlar"
 
         fun baslat(c: Context, neden: String, eylem: String? = null) {
             val i = Intent(c, KayitServisi::class.java).putExtra("neden", neden).setAction(eylem)

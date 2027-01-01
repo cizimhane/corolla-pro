@@ -36,7 +36,7 @@ class AnaEkran : ComponentActivity() {
         if (BuildConfig.DEBUG && intent.hasExtra("ornekKod")) kod = GitHub.Kod("ABCD-1234", "", "https://github.com/login/device", 5, 900)
         setContent {
             val d by Durum.akis.collectAsState()
-            TaniEkrani(
+            SabitOlcek { TaniEkrani(
                 durum = d, adimlar = adimlar(yenile), kod = kod, mesaj = mesaj, surum = surum, guncelleniyor = guncelleniyor,
                 gonder = { mesaj = null; KayitServisi.baslat(this, "elle", KayitServisi.GONDER) },
                 guncelle = ::guncelle, wifiKapat = wifiKapat, pencereGizle = pencereGizle,
@@ -46,7 +46,7 @@ class AnaEkran : ComponentActivity() {
                     if (!Bekci.guvenliYazma(this)) mesaj = "Bu ekran pencere ayarını değiştirmeye izin vermiyor."
                 },
                 kodKapat = { giris?.cancel(); kod = null },
-            )
+            ) }
         }
     }
 

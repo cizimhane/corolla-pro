@@ -23,7 +23,7 @@ object Bekci {
 
     /** Kontagin basinda bir kez: ekranin tek Wi-Fi karti CarPlay'e kalsin. */
     fun kontakBasi(c: Context) {
-        Durum.ekran { copy(yansitma = false) }
+        Durum.ekran { copy(yansitma = false, gecisOlmadi = false) }
         if (!wifiKapatAcik(c) || !wifiAcikMi(c)) return
         Kayitci.olay("bekci_wifi", "kapatildi" to wifiAc(c, false))
     }
@@ -38,6 +38,7 @@ object Bekci {
         if (!Karar.carplayAcilsin(k, tercih(c).getString("otoKontak", null), android.os.SystemClock.elapsedRealtime(), d.geriVites, ses.mode != android.media.AudioManager.MODE_NORMAL)) return
         tercih(c).edit().putString("otoKontak", k.no).apply()
         Kayitci.olay("carplay_oto", "oldu" to ac(c, ZLINK))
+        KayitServisi.baslat(c, "kontak", KayitServisi.KONTAK_CARPLAY)
     }
 
     fun guvenliYazma(c: Context) = c.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
@@ -75,16 +76,17 @@ class CokmeSayaci(private val esik: Int = 4, private val pencereMs: Long = 60_00
     }
 }
 
-enum class Uyari { KIP, WIFI, GMS }
+enum class Uyari { KIP, TELEFON, WIFI, GMS }
 
 object Karar {
     private val yansitma = Regex("mirror|airplay|dlna|hicar|carlife", RegexOption.IGNORE_CASE)
     /** Yansitma kiplerinde CarPlay kurulmaz. Android Auto ve bilinmeyen kiplerde uyari verilmez. */
     fun kipYanlis(kip: String?) = kip != null && yansitma.containsMatchIn(kip)
 
-    fun uyari(bagli: Boolean, kip: String?, wifiAcik: Boolean, gmsBozuk: Boolean): Uyari? = when {
+    fun uyari(bagli: Boolean, kip: String?, wifiAcik: Boolean, gmsBozuk: Boolean, gecisOlmadi: Boolean = false): Uyari? = when {
         bagli -> null
         kipYanlis(kip) -> Uyari.KIP
+        gecisOlmadi -> Uyari.TELEFON
         wifiAcik -> Uyari.WIFI
         gmsBozuk -> Uyari.GMS
         else -> null

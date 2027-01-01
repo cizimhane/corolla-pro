@@ -51,6 +51,23 @@ adb shell svc data enable
 adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; adb shell input keyevent HOME; sleep 2; cek 4-baglandi; adb shell am start -n $P/.AnaEkran >/dev/null; sleep 2; bak 'ekran baglantiyi gosteriyor' "ekranda 'saniyede bağlandı'"
 adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 2; cek 5-koptu; bak 'ekran kopmayi gosteriyor' "ekranda '1 kez koptu'"
 adb shell am start -f 0x10008000 -n $P/.AnaEkran --es ornekKod 1 >/dev/null; sleep 3; cek 6-kod
+# Internetten CarPlay'e ve CarPlay'den internete tek dokunusla gecis
+adb shell svc wifi enable; sleep 9; adb shell input keyevent HOME; sleep 3; cek 5g-internette
+dokun "CarPlay'e geç"; sleep 7; cek 5h-gecis
+adb shell am broadcast -a com.zjinnova.zlink --es status ACTION_ZJ_PHONEFOUND --es phoneMode carplay_wireless >/dev/null; sleep 1
+adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; oku
+grep -E 'gecis_|bt_modul' $O/olay.txt | tee -a $S
+bak "tek dokunusla carplaye gecis" "grep gecis_carplay $O/olay.txt | grep '\"deneme\":1' | grep -q '\"oldu\":true'"
+bak "gecis wifi kapatiyor" "adb shell settings get global wifi_on | grep -q 0"
+adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 1
+dokun "İnternet"; sleep 14; oku; grep gecis_internet $O/olay.txt | tee -a $S
+bak "tek dokunusla internete gecis" "grep gecis_internet $O/olay.txt | grep -q '\"oldu\":true'"
+dokun Görünüm; sleep 3; cek 6a-gorunum
+bak "esli telefon listesi" "ekranda 'Deneme iPhone'"
+dokun Ufuk; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6b-ufuk-gece
+adb shell svc wifi disable; sleep 2
+dokun Görünüm; sleep 2; dokun Far; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6c-far-gece
+dokun Görünüm; sleep 2; dokun Stüdyo; sleep 1
 # Yanlis kip uyarisi ve uygulama listesi
 adb shell input keyevent HOME; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode mirror >/dev/null; sleep 2; cek 5b-kip-uyarisi
 bak "yanlis kip uyarisi" "ekranda 'yansıtma kipinde'"
@@ -58,6 +75,8 @@ dokun Uygulamalar; sleep 4; cek 5c-uygulamalar
 adb shell input keyevent HOME; sleep 2; dokun Yansıt; sleep 2; cek 5d-yansit
 bak "yansitma sayfasi" "ekranda 'zj-airplay'"
 adb shell input keyevent HOME; sleep 1; adb shell su 0 date 010110002027.00; sleep 3; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode carplay_wireless >/dev/null; sleep 2; cek 5e-gunduz
+dokun Görünüm; sleep 2; dokun Ufuk; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6d-ufuk-gunduz
+dokun Görünüm; sleep 2; dokun Far; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6e-far-gunduz
 # Kontak kapanisini taklit et: surec oldurulur, acilis yayini gelir
 adb shell am kill $P; adb shell input keyevent HOME; sleep 2; adb shell "kill -9 \$(pidof $P)"; sleep 2
 adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p $P >/dev/null; sleep 8
