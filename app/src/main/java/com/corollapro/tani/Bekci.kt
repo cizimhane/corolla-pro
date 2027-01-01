@@ -97,7 +97,7 @@ object Karar {
 
     /** Baglanti sayfasinin ustu yalnizca baglanti suresince ve ZLink ondeyken kapatilir. */
     fun perde(d: Durum.Ekran, bagli: Boolean, simdiMs: Long, kapatildi: Boolean) =
-        !bagli && d.zlinkOnde && !d.geriVites && !d.arama && !d.yansitma && !kapatildi &&
+        !bagli && d.zlinkOnde && !kipYanlis(d.zlinkKip) && !d.geriVites && !d.arama && !d.yansitma && !kapatildi &&
             (d.gecis == Yon.CARPLAY || (d.telefonBulunduMs >= 0 && simdiMs - d.telefonBulunduMs <= 15_000))
 
     /** Turkiye icin yaklasik gun dogumu ve batimi; konum gerektirmez. Saatler UTC+3. */

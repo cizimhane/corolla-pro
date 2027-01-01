@@ -29,6 +29,7 @@ object Durum {
         val yansitma: Boolean = false,
         val geriVites: Boolean = false,
         val arama: Boolean = false,
+        val zlinkSes: Boolean = false,
         val gecis: Yon? = null,
         val gecisOlmadi: Boolean = false,
         val telefonBulunduMs: Long = -1,

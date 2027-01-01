@@ -66,9 +66,20 @@ object Gecis {
         try {
             if (Bekci.wifiAcikMi(c)) { Bekci.wifiAc(c, false); bekle(3_000) { !Bekci.wifiAcikMi(c) } }
             val wifiMs = gecen()
+            if (Karar.kipYanlis(d().zlinkKip)) { bekle(3_000) { d().zlinkOnde }; delay(500); YansitmaYardimci.oynat(c, "carplay") { !Karar.kipYanlis(d().zlinkKip) } }
             // ZLink'in telefonu dinlemeye baslamasi icin kisa sure; kontakta modul zaten kendisi baglanmayi dener.
-            bekle(if (kontakta) 5_000 else 1_500) { bulundu() || bagli() }
-            if (!bulundu() && !bagli()) modul = BtModul.ac()
+            bekle(if (kontakta) 5_000 else 1_000) { bulundu() || bagli() }
+            val bilinen = hedef(telefonlar(c), seciliTelefon(c))
+            while (bilinen != null && deneme < 3 && !bulundu() && !bagli() && gecen() < 60_000) {
+                if (d().geriVites || aramada(c)) { delay(500); continue }
+                deneme++
+                Kayitci.olay("gecis_baglan", "deneme" to deneme, "telefon" to Maske.iz(bilinen.adres), "ms" to gecen())
+                // Telefon zaten bagliysa ZLink gormeyebilir; ikinci denemede baglanti tazelenir.
+                if (deneme > 1) { BtModul.sessiz { kes() }; delay(1_000) }
+                if (!BtModul.sessiz { baglan(bilinen.adres) }) break
+                bekle(if (deneme == 1) 6_500 else 9_000) { bulundu() || bagli() }
+            }
+            if (bilinen == null && !bulundu() && !bagli()) modul = BtModul.ac()
             modul?.let { m ->
                 m.sor()
                 withTimeoutOrNull(1_500) { m.telefonlar.first { it.isNotEmpty() } }
@@ -89,7 +100,7 @@ object Gecis {
                     bekle(9_000) { bulundu() || bagli() }
                 }
             }
-            val oldu = bekle(if (bulundu() || modul == null) 20_000 else 1_000) { bagli() }
+            val oldu = bekle(if (bulundu()) 20_000 else if (deneme == 0) 15_000 else 1_000) { bagli() }
             Kayitci.olay("gecis_carplay", "oldu" to oldu, "ms" to gecen(), "wifiMs" to wifiMs, "deneme" to deneme, "modul" to (modul != null), "kontakta" to kontakta, "esli" to (modul?.telefonlar?.value?.size ?: -1))
             Durum.ekran { copy(gecisOlmadi = !oldu) }
         } finally {
@@ -98,13 +109,27 @@ object Gecis {
         }
     }
 
+    /** ZLink'i yansitma kipine alir ve Wi-Fi'i acar. Yol bilinmiyorsa secimi kullanici yapar, uygulama ogrenir. */
+    fun yansit(c: Context, k: CoroutineScope) {
+        is_?.cancel()
+        is_ = k.launch {
+            Durum.ekran { copy(yansitma = true, gecis = null, gecisOlmadi = false, hata = null) }
+            fun yansitmada() = Karar.kipYanlis(Durum.akis.value.zlinkKip)
+            for (i in 1..30) { if (Durum.akis.value.zlinkOnde) break; delay(100) }
+            delay(500)
+            val kendi = yansitmada() || YansitmaYardimci.oynat(c, "mirror") { yansitmada() }
+            for (i in 1..600) { if (yansitmada() || !Durum.akis.value.yansitma) break; delay(100) }
+            val wifi = yansitmada() && Durum.akis.value.yansitma && Internet.wifiAc(c)
+            Kayitci.olay("yansit", "kendi" to kendi, "kip" to Durum.akis.value.zlinkKip, "wifi" to wifi)
+        }
+    }
+
     private suspend fun internet(c: Context) {
         val t0 = SystemClock.elapsedRealtime()
         Durum.ekran { copy(gecis = Yon.INTERNET, gecisOlmadi = false, hata = null) }
         try {
-            Bekci.wifiAc(c, true)
-            while (!Internet.varMi(c) && SystemClock.elapsedRealtime() - t0 < 25_000) delay(200)
-            val oldu = Internet.varMi(c)
+            Internet.wifiAc(c)
+            val oldu = Internet.bekle(c, 40_000)
             Kayitci.olay("gecis_internet", "oldu" to oldu, "ms" to SystemClock.elapsedRealtime() - t0)
             if (!oldu) Durum.ekran { copy(hata = Internet.YOK) }
         } finally {

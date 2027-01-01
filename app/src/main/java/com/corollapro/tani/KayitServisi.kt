@@ -84,6 +84,7 @@ class KayitServisi : Service() {
             CARPLAY -> Gecis.baslat(this, kapsam, Yon.CARPLAY, false)
             KONTAK_CARPLAY -> Gecis.baslat(this, kapsam, Yon.CARPLAY, true)
             INTERNET -> Gecis.baslat(this, kapsam, Yon.INTERNET, false)
+            YANSIT -> Gecis.yansit(this, kapsam)
             TELEFONLAR -> Gecis.telefonlariTazele(this, kapsam)
         }
         return START_STICKY
@@ -183,10 +184,17 @@ class KayitServisi : Service() {
         dinle(ZLINK, "$ZLINK.action.STATUS", "zjinnova.android.intent.action.ZLINK_STATUS") { i ->
             Kayitci.olay("zlink_yayin", "eylem" to i.action, "ekler" to ekler(i))
             val d = i.extras?.keySet().orEmpty().mapNotNull { k -> i.extras?.get(k)?.toString() }
+            val oncekiKip = Durum.akis.value.zlinkKip
             i.getStringExtra("phoneMode")?.takeIf { it.isNotBlank() }?.let { Durum.kip(this, it) }
             when (i.getStringExtra("status")) {
+                "MAIN_AUDIO_START" -> { Durum.ekran { copy(zlinkSes = true) }; Radyo.baskaSes() }
+                "MAIN_AUDIO_STOP" -> Durum.ekran { copy(zlinkSes = false) }
+                "LINK_TYPE_CHANGE" -> i.getStringExtra("phoneMode")?.let { k ->
+                    val yeni = if (k.startsWith("mirror")) "mirror" else if (k.startsWith("carplay") && oncekiKip?.startsWith("mirror") == true) "carplay" else null
+                    if (yeni != null) YansitmaYardimci.secildi(this, yeni)
+                }
                 "PHONE_CALL_ON", "PHONE_RING_ON" -> Durum.ekran { copy(arama = true) }
-                "PHONE_CALL_OFF", "PHONE_RING_OFF", "DISCONNECT" -> Durum.ekran { copy(arama = false) }
+                "PHONE_CALL_OFF", "PHONE_RING_OFF", "DISCONNECT" -> Durum.ekran { copy(arama = false, zlinkSes = if (i.getStringExtra("status") == "DISCONNECT") false else zlinkSes) }
             }
             if ("ACTION_ZJ_PHONEFOUND" in d) Durum.ekran { copy(telefonBulunduMs = SystemClock.elapsedRealtime()) }
             KontakDefteri.zlinkDurumu(d)?.let { b -> Durum.degistir(this) { carplay(b, it, "yayin") } }
@@ -316,6 +324,7 @@ class KayitServisi : Service() {
         const val KONTAK_CARPLAY = "kontak_carplay"
         const val INTERNET = "internet"
         const val TELEFONLAR = "telefonlar"
+        const val YANSIT = "yansit"
 
         fun baslat(c: Context, neden: String, eylem: String? = null) {
             val i = Intent(c, KayitServisi::class.java).putExtra("neden", neden).setAction(eylem)

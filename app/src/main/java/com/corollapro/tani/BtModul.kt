@@ -77,8 +77,22 @@ class BtModul private constructor(private val u: Any) {
             return (if (v is ByteArray) String(v) else v as? String)?.trim()?.takeIf { it.isNotEmpty() }
         }
 
-        /** Acilamazsa nedeni kayda duser ve null doner; o zaman baglantiyi modul ile ZLink kendi kurar. */
-        fun ac(): BtModul? = try {
+        /**
+         * Kanali dinlemeden tek komut yollar. Dinlemek fabrika Bluetooth uygulamasina giden mesajlari
+         * eksiltebildigi icin telefon biliniyorsa hep bu yol kullanilir.
+         */
+        fun sessiz(f: BtModul.() -> Unit): Boolean = try {
+            val m = BtModul(kanal())
+            m.f()
+            runCatching { m.u.javaClass.getMethod("close").invoke(m.u) }
+            true
+        } catch (e: Throwable) {
+            val n = (e as? InvocationTargetException)?.cause ?: e
+            Kayitci.olay("bt_modul", "hata" to "${n.javaClass.simpleName}: ${n.message}".take(160))
+            false
+        }
+
+        private fun kanal(): Any {
             val t = Class.forName("android.tw.john.TWUtil")
             val u = t.getConstructor(Int::class.javaPrimitiveType).newInstance(8)
             val olay = shortArrayOf(513, 769, 40456.toShort(), 40477.toShort())
@@ -88,6 +102,13 @@ class BtModul private constructor(private val u: Any) {
                 t.getMethod("open", ShortArray::class.java).invoke(u, olay)
             }
             if (r is Int && r != 0) throw IllegalStateException("open $r")
+            return u
+        }
+
+        /** Acilamazsa nedeni kayda duser ve null doner; o zaman baglantiyi modul ile ZLink kendi kurar. */
+        fun ac(): BtModul? = try {
+            val u = kanal()
+            val t = u.javaClass
             val m = BtModul(u)
             t.getMethod("start").invoke(u)
             t.getMethod("addHandler", String::class.java, Handler::class.java).invoke(u, AD, m.dinleyici)

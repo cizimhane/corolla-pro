@@ -72,17 +72,19 @@ class AnaSayfa : ComponentActivity() {
         val islem = Islem(
             carplay = ::carplay,
             internet = { KayitServisi.baslat(this, "elle", KayitServisi.INTERNET) },
-            tus = ::medyaTusu,
-            radyo = { ac("com.tw.radio", "Radyo bu ekranda bulunamadı.") },
+            tus = ::medyaTusu, radyoSayfa = { f -> f(this) },
+            radyo = { sayfa = Sayfa.RADYO; if (Radyo.hal.value.acik) Radyo.tazele(this) else Radyo.ac(this) },
             bluetooth = { ac("com.tw.bt", "Bluetooth uygulaması bulunamadı.") },
             ayarlar = { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } },
             tani = { startActivity(Intent(this, AnaEkran::class.java)) },
             sayfa = { sayfa = it; if (it == Sayfa.GORUNUM) KayitServisi.baslat(this, "elle", KayitServisi.TELEFONLAR) },
             uygulama = { ac(it, "Uygulama açılamadı."); sayfa = Sayfa.EV },
-            yansit = { kablosuz ->
-                Durum.ekran { copy(yansitma = true) }
-                Kayitci.olay("yansitma", "kablosuz" to kablosuz, "wifi" to (kablosuz && Bekci.wifiAc(this, true)))
-                ac(ZLINK, "ZLink bu ekranda bulunamadı.")
+            yansit = { basla ->
+                // Yol ogrenildiyse tek dokunus yeter; ogrenilmediyse once aciklama sayfasi gelir.
+                if (basla || YansitmaYardimci.hazir(this) || Karar.kipYanlis(Durum.akis.value.zlinkKip)) {
+                    if (basla && !YansitmaYardimci.ac(this)) Izinler.erisilebilirlikAc(this)
+                    else { sayfa = Sayfa.EV; ac(ZLINK, "ZLink bu ekranda bulunamadı."); KayitServisi.baslat(this, "elle", KayitServisi.YANSIT) }
+                } else sayfa = Sayfa.YANSIT
             },
             uyari = { u ->
                 when (u) {
@@ -120,6 +122,12 @@ class AnaSayfa : ComponentActivity() {
     private fun ac(paket: String, yoksa: String) { if (!Bekci.ac(this, paket)) bildiri = yoksa }
 
     private fun medyaTusu(kod: Int) {
+        // Radyo calarken ayni dugmeler kanal degistirir.
+        if (Radyo.hal.value.acik) return when (kod) {
+            KeyEvent.KEYCODE_MEDIA_NEXT -> Radyo.kanalDegis(this, true)
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> Radyo.kanalDegis(this, false)
+            else -> Radyo.kapat()
+        }
         val ses = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val t = SystemClock.uptimeMillis()
         ses.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, kod, 0))
@@ -195,11 +203,11 @@ internal enum class Tema(val ad: String, val geceSahne: Int, val gunduzSahne: In
     }
 }
 
-internal enum class Sayfa { EV, UYGULAMALAR, YANSIT, GORUNUM }
+internal enum class Sayfa { EV, UYGULAMALAR, YANSIT, GORUNUM, RADYO }
 
 internal class Islem(
     val carplay: () -> Unit, val internet: () -> Unit, val tus: (Int) -> Unit, val radyo: () -> Unit, val bluetooth: () -> Unit, val ayarlar: () -> Unit, val tani: () -> Unit,
-    val sayfa: (Sayfa) -> Unit, val uygulama: (String) -> Unit, val yansit: (Boolean) -> Unit, val uyari: (Uyari) -> Unit, val tema: (Tema) -> Unit, val telefon: (String) -> Unit,
+    val radyoSayfa: ((Context) -> Unit) -> Unit, val sayfa: (Sayfa) -> Unit, val uygulama: (String) -> Unit, val yansit: (Boolean) -> Unit, val uyari: (Uyari) -> Unit, val tema: (Tema) -> Unit, val telefon: (String) -> Unit,
 )
 
 @Composable
@@ -233,6 +241,7 @@ internal fun AnaSayfaEkrani(d: Durum.Ekran, tema: Tema, sayfa: Sayfa, bildiri: S
                     when (sayfa) {
                         Sayfa.UYGULAMALAR -> Cekmece(r, i.uygulama)
                         Sayfa.YANSIT -> Yansit(r, i.yansit)
+                        Sayfa.RADYO -> RadyoSayfasi(tema.gece, i)
                         Sayfa.GORUNUM -> Gorunum(r, tema, gunduz, d.telefonSurum, i)
                         Sayfa.EV -> when (tema) {
                             Tema.STUDYO -> Studyo(d, r, saat, tarih, i) { UyariSeridi(d, bildiri, r, i) }
@@ -385,8 +394,9 @@ private fun Medya(r: Renk, boy: Int, tus: (Int) -> Unit, ara: Int = 0) = Row(hor
 @Composable
 private fun RowScope.Kisayollar(d: Durum.Ekran, r: Renk, i: Islem, m: Modifier) {
     Kisayol(R.drawable.ic_internet, "İnternet", r, m, d.internet || d.gecis == Yon.INTERNET, i.internet)
-    Kisayol(R.drawable.ic_yansit, "Yansıt", r, m) { i.sayfa(Sayfa.YANSIT) }
-    Kisayol(R.drawable.ic_radyo, "Radyo", r, m, tikla = i.radyo)
+    Kisayol(R.drawable.ic_yansit, "Yansıt", r, m) { i.yansit(false) }
+    val radyo by Radyo.hal.collectAsState()
+    Kisayol(R.drawable.ic_radyo, if (radyo.acik && radyo.frekans > 0) Radyo.yaziyla(radyo.frekans) else "Radyo", r, m, radyo.acik, i.radyo)
     Kisayol(R.drawable.ic_arama, "Telefon", r, m, tikla = i.bluetooth)
 }
 
@@ -433,33 +443,80 @@ private fun Gorunum(r: Renk, secili: Tema, gunduz: Boolean, surum: Int, i: Islem
     }
 }
 
-/** iPhone ekranini ZLink'in kendi yansitmasiyla gosterme adimlari. CarPlay ile ayni anda calismaz. */
+/** Ilk yansitmada secimi kullanici yapar, uygulama ogrenir; sonra bu sayfa hic acilmaz. */
 @Composable
 private fun Yansit(r: Renk, basla: (Boolean) -> Unit) = Column(
     Modifier.fillMaxSize().padding(start = 8.dp, top = 24.dp, end = 24.dp, bottom = 24.dp).clip(RoundedCornerShape(30.dp)).background(r.cam).padding(28.dp),
 ) {
-    Metin("Telefonu ekrana yansıt", 34, r.yazi, FontWeight.Medium)
+    Metin("Yansıtmayı bir kez göster", 34, r.yazi, FontWeight.Medium)
     Spacer(Modifier.height(6.dp))
-    Metin("YouTube dahil telefonda açtığın görüntü burada görünür. Yalnızca park hâlinde kullan.", 24, r.ikincil, satir = 2)
-    Spacer(Modifier.height(22.dp))
-    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-        Yol(r, "Kabloyla", listOf("iPhone'u ekranın USB girişine tak.", "ZLink'te sağ alttaki simgeyle yansıtmaya geç.", "Telefonda “Güven”e dokun."), "ZLink'i aç", Modifier.weight(1f)) { basla(false) }
-        Yol(r, "Kablosuz", listOf("iPhone'da Kişisel Erişim Noktası'nı aç.", "ZLink'te yansıtmayı, sonra kablosuzu seç.", "iPhone'da Ekran Yansıtma'dan zj-airplay'i seç."), "Wi-Fi'ı ve ZLink'i aç", Modifier.weight(1f)) { basla(true) }
+    Metin("Sonraki sefer Yansıt'a basman yeter. Yalnızca park hâlinde kullan.", 24, r.ikincil, satir = 2)
+    Spacer(Modifier.height(24.dp))
+    listOf(
+        "Başla'ya bas, ZLink açılır. Sağ alttaki simgeden yansıtmayı seç.",
+        "iPhone'u USB kabloyla tak ya da Kişisel Erişim Noktası'nı aç.",
+        "Kablosuzda iPhone'un Denetim Merkezi'nden Ekran Yansıtma'ya gir, zLink'i seç.",
+    ).forEachIndexed { n, t -> Row(Modifier.padding(bottom = 14.dp)) { Metin("${n + 1}", 26, r.ikincil, m = Modifier.width(34.dp)); Metin(t, 26, r.yazi, satir = 2) } }
+    Spacer(Modifier.weight(1f))
+    Metin("Öğrenen yardımcı yalnızca ZLink ekranını görür ve orada dokunur.", 20, r.ikincil, satir = 2)
+    Spacer(Modifier.height(14.dp))
+    Box(Modifier.width(360.dp).height(88.dp).clip(RoundedCornerShape(20.dp)).background(r.ana).clickable(role = Role.Button) { basla(true) }, contentAlignment = Alignment.Center) { Metin("Başla", 28, r.anaYazi, FontWeight.SemiBold) }
+}
+
+/** Gozu almamasi icin gunduz de koyu renktedir. */
+@Composable
+private fun RadyoSayfasi(r: Renk, i: Islem) {
+    val h by Radyo.hal.collectAsState()
+    Row(
+        Modifier.fillMaxSize().padding(start = 8.dp, top = 24.dp, end = 24.dp, bottom = 24.dp).clip(RoundedCornerShape(30.dp)).background(Color(0xFF12161B)).padding(28.dp),
+        horizontalArrangement = Arrangement.spacedBy(32.dp),
+    ) {
+        Column(Modifier.weight(1.1f).fillMaxHeight()) {
+            Metin(if (!h.var_) "Radyo bu ekranda açılamadı" else if (h.araniyor) "Aranıyor" else if (h.acik) "FM" else "Radyo kapalı", 24, r.ikincil)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Metin(Radyo.yaziyla(h.frekans), 128, r.yazi, FontWeight.Light, satir = 1)
+                Metin("MHz", 26, r.ikincil, m = Modifier.padding(start = 12.dp, bottom = 34.dp))
+            }
+            Metin(h.ad ?: " ", 34, r.yazi, FontWeight.SemiBold, satir = 1)
+            Metin(h.metin ?: " ", 20, r.ikincil, satir = 1)
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                RadyoDugme("Geri ara", r, R.drawable.ic_onceki) { i.radyoSayfa { Radyo.ara(it, false) } }
+                RadyoYazi("− 0,1", r) { i.radyoSayfa { Radyo.adim(it, -1) } }
+                Box(
+                    Modifier.size(104.dp).clip(RoundedCornerShape(50)).background(r.ana).clickable(role = Role.Button) { i.radyoSayfa { if (h.acik) Radyo.kapat() else Radyo.ac(it) } }
+                        .semantics { contentDescription = if (h.acik) "Radyoyu kapat" else "Radyoyu aç" }, contentAlignment = Alignment.Center,
+                ) { Simge(R.drawable.ic_oynat, r.anaYazi, 42) }
+                RadyoYazi("+ 0,1", r) { i.radyoSayfa { Radyo.adim(it, 1) } }
+                RadyoDugme("İleri ara", r, R.drawable.ic_sonraki) { i.radyoSayfa { Radyo.ara(it, true) } }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            val kayitli = h.kayitli.any { it.frekans == h.frekans }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Metin("Kanallarım", 26, r.yazi, m = Modifier.weight(1f))
+                if (h.frekans > 0) Box(Modifier.height(76.dp).clip(RoundedCornerShape(20.dp)).background(r.hap).clickable(role = Role.Button) { i.radyoSayfa { Radyo.kaydetVeyaSil(it) } }.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) { Metin(if (kayitli) "Listeden çıkar" else "Kanalı kaydet", 24, r.yazi, satir = 1) }
+            }
+            Spacer(Modifier.height(14.dp))
+            if (h.kayitli.isEmpty()) Metin("Dinlediğin kanalı kaydet, burada tek dokunuşla açılsın.", 24, r.ikincil, satir = 3)
+            else LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(h.kayitli, key = { it.frekans }) { k ->
+                    val s = k.frekans == h.frekans && h.acik
+                    Column(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(20.dp)).background(if (s) r.ana else r.hap).clickable(role = Role.Button) { i.radyoSayfa { Radyo.git(it, k.frekans) } }.padding(horizontal = 18.dp), verticalArrangement = Arrangement.Center) {
+                        Metin(Radyo.yaziyla(k.frekans), 30, if (s) r.anaYazi else r.yazi, FontWeight.SemiBold, satir = 1)
+                        if (k.ad != null) Metin(k.ad, 20, if (s) r.anaYazi else r.ikincil, satir = 1)
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun Yol(r: Renk, ad: String, adimlar: List<String>, dugme: String, m: Modifier, tikla: () -> Unit) = Column(m.fillMaxHeight()) {
-    Metin(ad, 28, r.yazi, FontWeight.SemiBold)
-    adimlar.forEachIndexed { i, s ->
-        Spacer(Modifier.height(12.dp))
-        Row { Metin("${i + 1}", 24, r.ikincil, m = Modifier.width(30.dp)); Metin(s, 24, r.yazi, satir = 3) }
-    }
-    Spacer(Modifier.weight(1f))
-    Box(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(20.dp)).background(r.ana).clickable(role = Role.Button, onClick = tikla), contentAlignment = Alignment.Center) {
-        Metin(dugme, 26, r.anaYazi, FontWeight.SemiBold, satir = 1)
-    }
-}
+private fun RadyoDugme(ad: String, r: Renk, simge: Int, tikla: () -> Unit) = Box(Modifier.size(88.dp).clip(RoundedCornerShape(50)).background(r.hap).clickable(role = Role.Button, onClick = tikla).semantics { contentDescription = ad }, contentAlignment = Alignment.Center) { Simge(simge, r.yazi, 34) }
+
+@Composable
+private fun RadyoYazi(s: String, r: Renk, tikla: () -> Unit) = Box(Modifier.size(88.dp).clip(RoundedCornerShape(50)).background(r.hap).clickable(role = Role.Button, onClick = tikla), contentAlignment = Alignment.Center) { Metin(s, 24, r.yazi, satir = 1) }
 
 private class Uyg(val paket: String, val ad: String, val simge: ImageBitmap)
 

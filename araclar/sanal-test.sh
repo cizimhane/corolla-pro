@@ -85,12 +85,23 @@ yay PHONE_RING_OFF; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; adb shell setprop sys.r
 adb shell setprop sys.reverse.exit 1; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; yay CONNECTED; sleep 2; bak "carplay gelince kalkiyor" "! perdevar"
 yay DISCONNECT; oku; grep -E '"perde"|geri_vites' $O/olay.txt | tee -a $S
 adb shell "log -p i -t wm_set_resumed_activity '[0,$P/.AnaSayfa,deneme]'"; sleep 1
+# Radyo: acilir, kanal degisir, sayfadan cikinca calmaya devam eder
+adb shell input keyevent HOME; sleep 1; dokun Radyo; sleep 3; cek 7b-radyo
+bak "radyo sayfasi aciliyor" "ekranda 'Kanallarım'"
+dokun "102.2"; sleep 2; cek 7c-radyo-kanal
+adb shell input keyevent HOME; sleep 3; cek 7d-radyo-arkada
+bak "sayfadan cikinca radyo suruyor" "ekranda '102.2' && ! adb logcat -d -s SahteModul | grep -q '40465,192,129'"
+dokun "Sonraki şarkı"; sleep 2; bak "ana ekran dugmesi kanal degistiriyor" "ekranda '88.8'"
+yay MAIN_AUDIO_START; sleep 1; bak "carplay muzigi baslayinca radyo birakiyor" "! ekranda '88.8'"
+yay MAIN_AUDIO_STOP
+# Yansitma: ilk seferde anlatan sayfa
+dokun Yansıt; sleep 2; bak "ilk yansitmada ogretme sayfasi" "ekranda 'bir kez göster'"
+dokun Başla; sleep 4; bak "yardimci yalnizca istenince aciliyor" "adb shell settings get secure enabled_accessibility_services | grep -q YansitmaYardimci"
+adb shell settings delete secure enabled_accessibility_services >/dev/null
 # Yanlis kip uyarisi ve uygulama listesi
 adb shell input keyevent HOME; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode mirror >/dev/null; sleep 2; cek 5b-kip-uyarisi
 bak "yanlis kip uyarisi" "ekranda 'yansıtma kipinde'"
 dokun Uygulamalar; sleep 4; cek 5c-uygulamalar
-adb shell input keyevent HOME; sleep 2; dokun Yansıt; sleep 2; cek 5d-yansit
-bak "yansitma sayfasi" "ekranda 'zj-airplay'"
 adb shell input keyevent HOME; sleep 1; adb shell su 0 date 010110002027.00; sleep 3; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode carplay_wireless >/dev/null; sleep 2; cek 5e-gunduz
 dokun Görünüm; sleep 2; dokun Ufuk; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6d-ufuk-gunduz
 dokun Görünüm; sleep 2; dokun Far; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6e-far-gunduz
