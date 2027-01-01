@@ -1,7 +1,7 @@
 {
- "kod": 5,
- "ad": "0.2.0",
+ "kod": 6,
+ "ad": "0.2.1",
  "adres": "https://raw.githubusercontent.com/cizimhane/corolla-pro/gh-pages/CorollaTani.apk",
- "sha256": "8a80593ae47ae6a0d2c1990d98e0bffa297135fd08be5aba1d94812a76c9ae1a",
- "notlar": "Yeni ana ekran, CarPlay koruması, hata uyarılarını gizleme, telefon yansıtma"
+ "sha256": "28123cf75c6557237ea92abf6854008b0e4598d3ca8a44db553b63420d98ece2",
+ "notlar": "Kontakta CarPlay kendiliğinden açılır. Güncelleme ve gönderim internete kendisi bağlanır."
 }
