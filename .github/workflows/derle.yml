@@ -1,7 +1,7 @@
 name: Derle
 on:
-  push: { branches: [main] }
-  workflow_dispatch:
+  # Yalnizca surum hazirlanirken "derle" dalina gonderilince calisir; gunluk degisiklikler ve zamanlanmis isler derleme baslatmaz.
+  push: { branches: [derle] }
 permissions: { contents: write }
 concurrency: { group: derle, cancel-in-progress: true }
 jobs:

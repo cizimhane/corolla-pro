@@ -28,6 +28,7 @@ bak "servis on planda calisiyor" "adb shell dumpsys activity services $P | grep 
 adb shell dumpsys deviceidle whitelist +$P
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell pm grant $P android.permission.READ_LOGS
+adb shell pm grant $P android.permission.ACCESS_FINE_LOCATION; adb shell pm grant $P android.permission.ACCESS_COARSE_LOCATION
 adb shell pm grant $P android.permission.WRITE_SECURE_SETTINGS
 adb shell cmd package set-home-activity $P/.AnaSayfa | tee -a $S
 sleep 2
@@ -57,7 +58,6 @@ olc "[AirPlay] Audio Latency Offset 44100, Sender 44100, Relative 0"; olc "[AirP
 sleep 70; adb shell am start -n $P/.AnaEkran >/dev/null; sleep 3; cek 4b-surus
 bak 'surus olcumu gorunuyor' "ekranda '1,0 sn' && ekranda '1 kez'"
 bak 'carplay acikken hafif kayit' "adb shell ps -A -o ARGS | grep logcat | grep -q 'am_crash:I'"
-bak 'carplay acikken gps kapali' "! adb shell dumpsys location | grep -A3 'gps provider' | grep -q $P"
 adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 2; adb shell input keyevent HOME; sleep 1; cek 5-koptu; bak 'ekran kopmayi gosteriyor' "ekranda 'bağlı değil'"
 adb shell svc wifi disable; sleep 14; oku; bak 'yolda kopan carplay kendisi yeniden deniyor' "grep -q yeniden_baglan $O/olay.txt"; adb shell svc data enable
 adb shell am start -f 0x10008000 -n $P/.AnaSayfa --es ornekKod 1 >/dev/null; sleep 3; cek 6-kod; dokun Vazgeç; sleep 1
@@ -99,6 +99,35 @@ yay PHONE_CALL_OFF; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; bak "arama bitince donu
 adb shell setprop sys.reverse.exit 1; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; yay CONNECTED; sleep 2; bak "carplay gelince kalkiyor" "! perdevar"
 yay DISCONNECT; oku; grep -E '"perde"|geri_vites' $O/olay.txt | tee -a $S
 adb shell "log -p i -t wm_set_resumed_activity '[0,$P/.AnaSayfa,deneme]'"; sleep 1
+# Surus: GPS hizi ve mesafesi, sahte OBD cihazi, dolum kaydi
+python3 araclar/sahte-elm.py & ELM=$!
+adb shell setprop debug.corolla.obd 10.0.2.2:35000
+adb shell input keyevent HOME; sleep 1; dokun Sürüş; sleep 2
+( for n in $(seq 0 34); do adb emu geo fix 32.$((850000 + n * 320)) 39.92 900 12 54 >/dev/null 2>&1; sleep 1; done ) &
+sleep 26; cek 8a-surus
+bak "gps hizi gorunuyor" "ekranda '\"(99|100|101)\"'"
+sleep 12
+dokun Yolculuklar; sleep 1; cek 8b-yolculuklar
+bak "yolculuk kaydediliyor" "ekranda '0,[3-9] km|1,[0-9] km'"
+dokun Motor; sleep 1; cek 8c-motor-yok; dokun "OBD cihazına bağlan"; sleep 9; dokun Oku; sleep 3; cek 8d-motor
+bak "obd degerleri" "ekranda '\"800\"' && ekranda '83°' && ekranda '\"14,1\"'"
+bak "ariza kodlari okunuyor" "ekranda 'P0133, P0420'"
+dokun Canlı; sleep 1; cek 8e-canli-obd
+dokun "Yakıt ve LPG"; sleep 1; dokun "Dolum ekle"; sleep 1; dokun 4; dokun 1; dokun Tutar; dokun 9; dokun 5; dokun 0; dokun Kilometre; dokun 5; dokun 0; dokun 0; dokun 0; dokun 0; cek 8f-dolum; dokun Kaydet; sleep 1
+dokun "Dolum ekle"; sleep 1; dokun 3; dokun 6; dokun Kilometre; dokun 5; dokun 0; dokun 4; dokun 0; dokun 0; dokun Kaydet; sleep 1; cek 8g-yakit
+bak "lpg tuketimi hesaplaniyor" "ekranda '\"9,0\"'"
+dokun Bakım; sleep 1; dokun "Motor yağı ve filtresi"; sleep 1; cek 8h-bakim-formu; dokun Kaydet; sleep 1; cek 8i-bakim
+bak "bakim kalani yaziyor" "ekranda 'Kalan: 15.000 km'"
+kill $ELM; adb shell setprop debug.corolla.obd ''; adb shell setprop debug.corolla.obd x
+# Telefon: rehber, son aramalar, arama ve kapatma
+adb shell input keyevent HOME; sleep 1; dokun Telefon; sleep 3; cek 9c-telefon
+dokun Cihazlar; sleep 1; cek 9d-cihazlar; dokun "Deneme iPhone"; sleep 4; dokun Rehber; sleep 1; cek 9e-rehber
+bak "rehber gorunuyor" "ekranda 'Ayşe Deneme' && ekranda 'Çınar Deneme'"
+dokun "Son aramalar"; sleep 1; cek 9f-sonlar
+dokun Tuşlar; sleep 1; for k in 0 5 3 2 1 1 1 2 2 3 3; do dokun $k; done; sleep 1; cek 9g-tuslar; dokun Ara; sleep 4; cek 9h-gorusme
+bak "arama yapiliyor ve kisi taniniyor" "ekranda 'Ayşe Deneme' && ekranda 'Aramayı bitir'"
+dokun "Aramayı bitir"; sleep 3; bak "arama kapaniyor" "! ekranda 'Aramayı bitir'"
+adb shell input keyevent HOME; sleep 2
 # Radyo: acilir, kanal degisir, sayfadan cikinca calmaya devam eder
 adb shell input keyevent HOME; sleep 1; dokun Radyo; sleep 3; cek 7b-radyo
 bak "radyo sayfasi aciliyor" "ekranda 'TRT FM' && ekranda 'Listeden çıkar|Kanalı kaydet'"

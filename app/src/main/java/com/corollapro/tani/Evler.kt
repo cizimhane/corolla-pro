@@ -43,6 +43,9 @@ internal fun carplayYazisi(d: Durum.Ekran, simdiMs: Long) = when {
 
 internal fun internetYazisi(d: Durum.Ekran) = when { d.gecis == Yon.INTERNET -> "Bağlanıyor"; d.internet -> "Bağlı"; else -> "Kapalı" }
 
+/** Arac yururken tarihin yaninda GPS hizi da yazar. */
+private fun hizli(tarih: String, hiz: Int?) = if (hiz != null && hiz > 0) "$tarih, $hiz km/sa" else tarih
+
 /** Oynatma dugmeleri: radyo calarken kanali, degilse CarPlay'deki sarkiyi degistirir. */
 @Composable
 internal fun Medya(p: Palet, i: Islem, m: Modifier = Modifier, ara: Arrangement.Horizontal = Arrangement.spacedBy(12.dp)) = Row(m, horizontalArrangement = ara) {
@@ -68,13 +71,13 @@ private fun Saat(s: String, boy: Int, p: Palet, harf: Float) = Box(Modifier.heig
 
 /** Arac ekrani bolen cizginin ustunde durur; altinda dort ana is vardir. */
 @Composable
-internal fun EvCizgi(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: String, carplay: String, i: Islem, serit: @Composable (Modifier) -> Unit) = Column(Modifier.fillMaxSize().background(p.zemin)) {
+internal fun EvCizgi(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: String, carplay: String, hiz: Int?, i: Islem, serit: @Composable (Modifier) -> Unit) = Column(Modifier.fillMaxSize().background(p.zemin)) {
     Box(Modifier.fillMaxWidth().height(372.dp)) {
         Image(painterResource(sahne), null, Modifier.align(Alignment.TopEnd).requiredSize(1280.dp, 720.dp).offset(y = 174.dp), contentScale = ContentScale.FillBounds)
         Column(Modifier.align(Alignment.TopStart).padding(start = 36.dp, top = 112.dp)) {
             Saat(saat, 160, p, -7f)
             Spacer(Modifier.height(18.dp))
-            Yz(tarih, 30, p.soluk, m = Modifier.padding(start = 6.dp))
+            Yz(hizli(tarih, hiz), 30, p.soluk, m = Modifier.padding(start = 6.dp))
         }
         serit(Modifier.align(Alignment.TopCenter).padding(start = 24.dp, end = 24.dp, top = 10.dp).fillMaxWidth())
     }
@@ -92,7 +95,8 @@ internal fun EvCizgi(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: 
     Row(Modifier.fillMaxWidth().height(122.dp).background(p.zemin).padding(start = 8.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Medya(p, i)
         Spacer(Modifier.weight(1f))
-        AltDugme("Telefon", R.drawable.y_arama, p, i.bluetooth)
+        AltDugme("Sürüş", R.drawable.y_surus, p) { i.sayfa(Sayfa.SURUS) }
+        AltDugme("Telefon", R.drawable.y_arama, p) { i.sayfa(Sayfa.TELEFON) }
         AltDugme("Uygulamalar", R.drawable.y_uygulamalar, p) { i.sayfa(Sayfa.UYGULAMALAR) }
         AltDugme("Ayarlar", R.drawable.y_ayarlar, p) { i.sayfa(Sayfa.AYARLAR) }
     }
@@ -113,13 +117,13 @@ private fun AltDugme(ad: String, simge: Int, p: Palet, tikla: () -> Unit) = Row(
 
 /** Arac solda tam boy, bilgiler sagda. Menu alttaki ortak cubuktadir. */
 @Composable
-internal fun EvKokpit(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: String, durum: String, i: Islem, serit: @Composable (Modifier) -> Unit) = Box(Modifier.fillMaxSize().background(p.zemin)) {
+internal fun EvKokpit(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: String, durum: String, hiz: Int?, i: Islem, serit: @Composable (Modifier) -> Unit) = Box(Modifier.fillMaxSize().background(p.zemin)) {
     Image(painterResource(sahne), null, Modifier.align(Alignment.TopStart).requiredHeight(720.dp).fillMaxWidth().offset(y = 56.dp), contentScale = ContentScale.Crop, alignment = Alignment.TopStart)
     serit(Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 20.dp).width(760.dp))
     Column(Modifier.align(Alignment.TopEnd).padding(end = 52.dp, top = 44.dp).width(400.dp)) {
         Saat(saat, 136, p, -4f)
         Spacer(Modifier.height(12.dp))
-        Yz(tarih, 28, p.soluk, m = Modifier.padding(start = 4.dp))
+        Yz(hizli(tarih, hiz), 28, p.soluk, m = Modifier.padding(start = 4.dp))
         Spacer(Modifier.height(36.dp))
         Yatay(p)
         Row(Modifier.height(88.dp), verticalAlignment = Alignment.CenterVertically) { Im(R.drawable.y_telefon, p.yazi); Spacer(Modifier.width(16.dp)); Yz(durum, 28, p.yazi) }
@@ -134,10 +138,10 @@ internal fun EvKokpit(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih:
 
 /** Arac arkadan, stop lambalari yanik; menu yalnizca yazidan olusur. */
 @Composable
-internal fun EvStop(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: String, carplay: String, i: Islem, serit: @Composable (Modifier) -> Unit) = Box(Modifier.fillMaxSize().background(p.zemin)) {
+internal fun EvStop(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: String, carplay: String, hiz: Int?, i: Islem, serit: @Composable (Modifier) -> Unit) = Box(Modifier.fillMaxSize().background(p.zemin)) {
     Image(painterResource(sahne), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(1f, -.4f))
-    Column(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 30.dp).width(430.dp)) {
-        Column(Modifier.fillMaxWidth().height(148.dp).clickable(role = Role.Button, onClick = i.carplay).padding(start = 16.dp), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 24.dp).width(430.dp)) {
+        Column(Modifier.fillMaxWidth().height(142.dp).clickable(role = Role.Button, onClick = i.carplay).padding(start = 16.dp), verticalArrangement = Arrangement.Center) {
             Yz("CarPlay", 76, p.yazi, FontWeight.Medium, baslik = true, harf = -2f, yukseklik = 1f)
             Spacer(Modifier.height(8.dp))
             Yz(carplay, 26, p.soluk, m = Modifier.padding(start = 3.dp))
@@ -147,7 +151,8 @@ internal fun EvStop(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: S
         Satir("Radyo", if (frekans == "Kapalı") frekans else listOf(frekans, ad).filter { it.isNotEmpty() }.joinToString(" "), p, i.radyo)
         Satir("Yansıt", if (d.yansiyor) "Açık" else "", p) { i.yansit(false) }
         Satir("İnternet", internetYazisi(d), p, i.internet)
-        Satir("Telefon", "", p, i.bluetooth)
+        Satir("Sürüş", hiz?.takeIf { it > 0 }?.let { "$it km/sa" } ?: "", p) { i.sayfa(Sayfa.SURUS) }
+        Satir("Telefon", "", p) { i.sayfa(Sayfa.TELEFON) }
         Satir("Uygulamalar", "", p) { i.sayfa(Sayfa.UYGULAMALAR) }
         Satir("Ayarlar", "", p) { i.sayfa(Sayfa.AYARLAR) }
     }
@@ -158,7 +163,7 @@ internal fun EvStop(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: S
 
 @Composable
 private fun Satir(ad: String, deger: String, p: Palet, tikla: () -> Unit) = Row(
-    Modifier.width(400.dp).height(80.dp).clickable(role = Role.Button, onClick = tikla).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically,
+    Modifier.width(400.dp).height(70.dp).clickable(role = Role.Button, onClick = tikla).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically,
 ) { Yz(ad, 36, p.yazi, FontWeight.Medium, baslik = true); Yz(deger, 24, p.soluk, m = Modifier.weight(1f).padding(start = 20.dp), hiza = androidx.compose.ui.text.style.TextAlign.End) }
 
 /** Butun sayfalarda ayni yerde duran menu. CarPlay hep sol altta, surucuye en yakin kosededir. */
@@ -168,11 +173,12 @@ internal fun Cubuk(d: Durum.Ekran, p: Palet, sayfa: Sayfa, i: Islem) = Row(Modif
         Im(R.drawable.y_telefon, p.anaYazi, 36); Spacer(Modifier.width(12.dp)); Yz("CarPlay", 30, p.anaYazi, FontWeight.SemiBold, baslik = true)
     }
     val h by Radyo.hal.collectAsState()
-    CubukDugme("Ana ekran", R.drawable.y_ev, R.drawable.y_ev_dolu, sayfa == Sayfa.EV, p) { i.sayfa(Sayfa.EV) }
+    Box(Modifier.width(96.dp).fillMaxHeight().background(if (sayfa == Sayfa.EV) p.secili else p.cubuk).clickable(role = Role.Button) { i.sayfa(Sayfa.EV) }.semantics { contentDescription = "Ana ekran" }, contentAlignment = Alignment.Center) { Im(if (sayfa == Sayfa.EV) R.drawable.y_ev_dolu else R.drawable.y_ev, p.yazi, 38) }
+    CubukDugme("Sürüş", R.drawable.y_surus, R.drawable.y_surus_dolu, sayfa == Sayfa.SURUS, p) { i.sayfa(Sayfa.SURUS) }
     CubukDugme(if (h.acik && h.frekans > 0) RadyoKural.yaziyla(h.frekans) else "Radyo", R.drawable.y_radyo, R.drawable.y_radyo_dolu, sayfa == Sayfa.RADYO, p, "Radyo", h.acik, i.radyo)
     CubukDugme("Yansıt", R.drawable.y_yansit, R.drawable.y_yansit_dolu, sayfa == Sayfa.YANSIT, p) { i.yansit(false) }
     CubukDugme("İnternet", R.drawable.y_internet, R.drawable.y_internet_dolu, sayfa == Sayfa.INTERNET, p, etkin = d.internet, tikla = i.internet)
-    CubukDugme("Telefon", R.drawable.y_arama, R.drawable.y_arama_dolu, false, p, tikla = i.bluetooth)
+    CubukDugme("Telefon", R.drawable.y_arama, R.drawable.y_arama_dolu, sayfa == Sayfa.TELEFON, p) { i.sayfa(Sayfa.TELEFON) }
     CubukDugme("Uygulamalar", R.drawable.y_uygulamalar, R.drawable.y_uygulamalar_dolu, sayfa == Sayfa.UYGULAMALAR, p) { i.sayfa(Sayfa.UYGULAMALAR) }
     CubukDugme("Ayarlar", R.drawable.y_ayarlar, R.drawable.y_ayarlar_dolu, sayfa == Sayfa.AYARLAR, p) { i.sayfa(Sayfa.AYARLAR) }
 }
@@ -181,4 +187,4 @@ internal fun Cubuk(d: Durum.Ekran, p: Palet, sayfa: Sayfa, i: Islem) = Row(Modif
 private fun RowScope.CubukDugme(ad: String, simge: Int, dolu: Int, secili: Boolean, p: Palet, okunan: String? = null, etkin: Boolean = false, tikla: () -> Unit) = Column(
     Modifier.weight(1f).fillMaxHeight().background(if (secili) p.secili else p.cubuk).clickable(role = Role.Button, onClick = tikla).then(if (okunan != null) Modifier.semantics { contentDescription = okunan } else Modifier),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-) { Im(if (secili || etkin) dolu else simge, p.yazi); Spacer(Modifier.height(8.dp)); Yz(ad, 24, p.yazi, if (secili) FontWeight.SemiBold else FontWeight.Normal, harf = -.3f, yukseklik = 1.2f) }
+) { Im(if (secili || etkin) dolu else simge, p.yazi); Spacer(Modifier.height(8.dp)); Yz(ad, 24, p.yazi, if (secili) FontWeight.SemiBold else FontWeight.Normal, harf = -.6f, yukseklik = 1.2f) }

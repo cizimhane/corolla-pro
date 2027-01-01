@@ -40,7 +40,7 @@ internal fun AyarlarSayfasi(d: Durum.Ekran, p: Palet, gunduz: Boolean, tema: Tem
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 56.dp, end = 56.dp, top = 40.dp, bottom = 32.dp)) {
             when (bolum) {
                 Bolum.GORUNUM -> Gorunum(p, gunduz, tema, i)
-                Bolum.BAGLANTI -> Baglanti(d, p)
+                Bolum.BAGLANTI -> Baglanti(d, p, i)
                 Bolum.TELEFON -> Telefonlar(d, p, i)
                 Bolum.IZINLER -> IzinListesi(p, surum, i)
                 Bolum.GUNCELLEME -> Guncel(d, p, i)
@@ -53,6 +53,7 @@ internal fun AyarlarSayfasi(d: Durum.Ekran, p: Palet, gunduz: Boolean, tema: Tem
 private fun Gorunum(p: Palet, gunduz: Boolean, secili: Tema, i: Islem) {
     Baslik("Ana ekranını seç", p)
     Spacer(Modifier.height(22.dp))
+    val c = LocalContext.current
     Tema.entries.chunked(3).forEachIndexed { n, sira ->
         if (n == 1) { Spacer(Modifier.height(18.dp)); Yz("Önceki tasarımlar", 24, p.soluk); Spacer(Modifier.height(12.dp)) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -67,10 +68,21 @@ private fun Gorunum(p: Palet, gunduz: Boolean, secili: Tema, i: Islem) {
             }
         }
     }
+    GorunumEk(p, c)
 }
 
 @Composable
-private fun Baglanti(d: Durum.Ekran, p: Palet) {
+private fun GorunumEk(p: Palet, c: Context) {
+    Spacer(Modifier.height(20.dp)); Yatay(p)
+    val t = c.getSharedPreferences("tercih", Context.MODE_PRIVATE)
+    var acilis by remember { mutableStateOf(t.getBoolean("acilis", true)) }
+    Anahtar("Açılış ekranı", "Kontakta aracının farları yanarak açılır. CarPlay'i bekletmez.", acilis, p) { acilis = !acilis; t.edit().putBoolean("acilis", acilis).apply() }
+    var gizli by remember { mutableIntStateOf(UygTercih.gizli(c).size) }
+    if (gizli > 0) { Yatay(p); Spacer(Modifier.height(20.dp)); YzDugme("Gizlenen $gizli uygulamayı geri getir", p) { UygTercih.hepsiniGoster(c); gizli = 0 } }
+}
+
+@Composable
+private fun Baglanti(d: Durum.Ekran, p: Palet, i: Islem) {
     val c = LocalContext.current
     val s = d.sonSurus
     val son = d.kontaklar.takeLast(10)
@@ -95,7 +107,10 @@ private fun Baglanti(d: Durum.Ekran, p: Palet) {
     Yatay(p)
     Secenek("CarPlay'e öncelik ver", "Açıkken uygulama arka planda en az işi yapar.", p, Oncelik.acik(c)) { Oncelik.ayarla(c, it) }
     Secenek("Geri viteste müzik sürsün", "Ses, park sensörü duyulacak kadar kısılır.", p, Ses.acik(c)) { Ses.ayarla(c, it) }
-    Yz("Ses yine kesilirse Ekran ayarları içindeki geri vites (Reverse) bölümünde ses ayarını da yükselt.", 24, p.soluk, satir = 2, m = Modifier.padding(bottom = 18.dp))
+    Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Yz("Ses yine kesilirse: araç ayarlarında Geri vites (Reverse) bölümüne gir, geri vites ses düzeyini (Reversing volume) en sağa çek.", 24, p.soluk, satir = 3, m = Modifier.weight(1f).padding(end = 24.dp))
+        YzDugme("Araç ayarları", p, tikla = i.ekranAyarlari)
+    }
     Yatay(p)
     Secenek("Bağlanırken sade ekran", "ZLink'in bağlantı sayfası yerine aracın görünür.", p, Perde.acik(c)) { Perde.ayarla(c, it) }
     Secenek("Kontakta Wi-Fi'ı kapat", "Açık kalan Wi-Fi CarPlay'in bağlanmasını engeller.", p, Bekci.wifiKapatAcik(c)) { Bekci.wifiKapatAyarla(c, it) }
@@ -162,6 +177,9 @@ private fun Guncel(d: Durum.Ekran, p: Palet, i: Islem) {
     val son = if (d.sonGonderim > 0) "Son gönderim " + SimpleDateFormat("d MMMM HH:mm", Locale("tr")).format(Date(d.sonGonderim)) + "." else "Henüz gönderilmedi."
     Yz(d.hata ?: if (!bagli) "Yalnızca senin gizli deponuna gider. Ekranda çıkan kodu iPhone'dan gireceksin." else if (d.bekleyen > 0) "$son ${d.bekleyen} dosya sırada." else son, 26, p.soluk, satir = 3)
     Spacer(Modifier.height(22.dp))
+    val oto = remember { mutableStateOf(Gonderici.otomatik(c)) }
     if (bagli) YzDugme(if (d.gonderiliyor) "Gönderiliyor" else "Kayıtları gönder", p, Modifier.width(300.dp), acik = !d.gonderiliyor, tikla = i.gonder)
     else YzDugme("GitHub'a bağlan", p, Modifier.width(300.dp)) { Bakim.githubBaglan(c) }
+    Spacer(Modifier.height(20.dp)); Yatay(p)
+    Anahtar("Kendiliğinden gönder", "Kapalıyken yalnızca düğmeye bastığında gider.", oto.value, p) { oto.value = !oto.value; Gonderici.otomatikAyarla(c, oto.value) }
 }

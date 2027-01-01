@@ -9,6 +9,12 @@ class Gonderici(private val c: Context, private val git: GitHub) {
     private val mesgul = AtomicBoolean(false)
     private var sonDeneme = 0L
 
+    companion object {
+        private fun p(c: Context) = c.getSharedPreferences("tercih", Context.MODE_PRIVATE)
+        fun otomatik(c: Context) = p(c).getBoolean("otoGonder", false)
+        fun otomatikAyarla(c: Context, v: Boolean) = p(c).edit().putBoolean("otoGonder", v).apply()
+    }
+
     private fun internet() = Internet.varMi(c)
 
     /** Tek dokunusla gonderim: gerekirse Wi-Fi'i acar, is bitince CarPlay icin yeniden kapatir. */
@@ -25,6 +31,8 @@ class Gonderici(private val c: Context, private val git: GitHub) {
         val d = Durum.akis.value
         Durum.ekran { copy(bekleyen = Kayitci.bekleyenler().size) }
         if (!git.bagli) return
+        // Kayitlar yalnizca surucu istediginde gider; kendiliginden gonderim istege baglidir.
+        if (!elle && !otomatik(c)) return
         if (!elle && (d.zlinkOnde || d.kontaklar.lastOrNull()?.bagli == true)) return
         if (!internet()) { if (elle) Durum.ekran { copy(hata = "İnternet yok. Kayıtlar sırada bekliyor.") }; return }
         // Otomatik gonderim en az on bes dakikada bir acik dosyayi da kapatir.
@@ -36,13 +44,15 @@ class Gonderici(private val c: Context, private val git: GitHub) {
             Thread({
                 try {
                     Durum.ekran { copy(gonderiliyor = true, hata = null) }
-                    for (f in Kayitci.bekleyenler()) {
+                    Kayitci.metinDosyasi("ozet.json", Durum.ozet())
+                    while (Kayitci.paket() != null) Unit
+                    // Yarim kalan onceki paket varsa o da gider; her paket depoda tek kayittir.
+                    for (f in Kayitci.paketler()) {
                         val gun = f.name.take(8).let { "${it.take(4)}-${it.substring(4, 6)}-${it.drop(6)}" }
                         git.gonder("kayitlar/$gun/${f.name}", f.readBytes(), "Kayit ${f.name}")
                         f.delete()
-                        Durum.ekran { copy(bekleyen = Kayitci.bekleyenler().size) }
                     }
-                    git.gonder("ozet.json", Durum.ozet().toByteArray(), "Ozet guncellendi", uzerineYaz = true)
+                    Durum.ekran { copy(bekleyen = 0) }
                     Durum.gonderildi(c)
                 } catch (_: BaglantiGerekli) {
                     Durum.ekran { copy(hata = "GitHub bağlantısını yenilemen gerekiyor.") }

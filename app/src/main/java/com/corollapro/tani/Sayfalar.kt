@@ -1,19 +1,11 @@
 package com.corollapro.tani
 
-import android.content.Context
-import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import androidx.compose.foundation.Canvas as Cizim
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -21,9 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -33,12 +23,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.util.Locale
 
 @Composable
 internal fun Baslik(s: String, p: Palet, alt: String? = null, m: Modifier = Modifier) = Column(m) {
@@ -238,30 +224,3 @@ internal fun IzinSatiri(p: Palet, ad: String, aciklama: String, tamam: Boolean, 
     else YzDugme("İzin ver", p, dolu = true, yuk = 80, tikla = ver)
 }
 
-// --- Uygulamalar ---
-private class Uyg(val paket: String, val ad: String, val simge: ImageBitmap)
-
-@Composable
-internal fun Cekmece(p: Palet, ac: (String) -> Unit) {
-    val c = LocalContext.current
-    val liste by produceState<List<Uyg>>(emptyList()) { value = withContext(Dispatchers.IO) { uygulamalar(c) } }
-    LazyVerticalGrid(GridCells.Adaptive(180.dp), Modifier.fillMaxSize().background(p.zemin), contentPadding = PaddingValues(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(liste, key = { it.paket }) { u ->
-            Column(Modifier.height(168.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { ac(u.paket) }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Image(u.simge, null, Modifier.size(76.dp)); Spacer(Modifier.height(12.dp)); Yz(u.ad, 24, p.yazi, hiza = TextAlign.Center)
-            }
-        }
-    }
-}
-
-private fun uygulamalar(c: Context): List<Uyg> {
-    val pm = c.packageManager
-    return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).filter { it.activityInfo.packageName != c.packageName }.distinctBy { it.activityInfo.packageName }.mapNotNull { b ->
-        runCatching {
-            val g = b.loadIcon(pm)
-            val m = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
-            g.setBounds(0, 0, 144, 144); g.draw(Canvas(m))
-            Uyg(b.activityInfo.packageName, b.loadLabel(pm).toString(), m.asImageBitmap())
-        }.getOrNull()
-    }.sortedWith(compareBy(java.text.Collator.getInstance(Locale("tr"))) { it.ad })
-}

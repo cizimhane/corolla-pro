@@ -30,6 +30,8 @@ object Durum {
         val geriVites: Boolean = false,
         val zil: Boolean = false,
         val konusma: Boolean = false,
+        /** Ekranin kendi Bluetooth'undan suren gorusme. */
+        val modulArama: Boolean = false,
         val zlinkSes: Boolean = false,
         val yansiyor: Boolean = false,
         val rehber: String? = null,
@@ -42,10 +44,11 @@ object Durum {
         val sayacKapali: Int = 0,
         val sayacAcik: Int = 0,
         val yeniSurum: Surum? = null,
+        val bakimYakin: String? = null,
         val sonSurus: SurusOzeti? = null,
     ) {
         /** Zil cevaplaninca susar ama konusma surer; ikisi ayri izlenir. */
-        val arama get() = zil || konusma
+        val arama get() = zil || konusma || modulArama
         val bagli get() = kontaklar.lastOrNull()?.bagli == true
     }
 

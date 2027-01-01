@@ -76,7 +76,7 @@ class CokmeSayaci(private val esik: Int = 4, private val pencereMs: Long = 60_00
     }
 }
 
-enum class Uyari { KIP, TELEFON, WIFI, GMS, SURUM, INTERNET }
+enum class Uyari { KIP, TELEFON, WIFI, GMS, SURUM, INTERNET, BAKIM }
 
 object Karar {
     private val yansitma = Regex("mirror|airplay|dlna|hicar|carlife", RegexOption.IGNORE_CASE)

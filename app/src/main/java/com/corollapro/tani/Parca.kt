@@ -31,6 +31,8 @@ internal class Palet(val zemin: Color, val yazi: Color, val soluk: Color, val ci
 internal val Gece = Palet(Color(0xFF12161A), Color(0xFFF2F5F7), Color(0xFFAAB5BF), Color(0x26FFFFFF), Color(0xFFF2F5F7), Color(0xFF12161A), Color(0xFF47525C), Color(0xFF0C0F12), Color(0x1AFFFFFF))
 internal val Gunduz = Palet(Color(0xFFE9ECEE), Color(0xFF14181C), Color(0xFF4A555F), Color(0x2E14181C), Color(0xFF14181C), Color(0xFFFFFFFF), Color(0xFFC3CCD4), Color(0xFFF6F8F9), Color(0x1414181C))
 internal val StopKirmizi = Color(0xFFFF5A4D)
+/** Yazida kullanilan uyari rengi; acik zeminde de okunur. */
+internal fun uyariRengi(p: Palet) = if (p === Gunduz) Color(0xFFB3261E) else Color(0xFFFF7A6E)
 
 /** Satir yuksekligi tasarimdaki gibi aynen uygulanir; yoksa buyuk saat altindaki yaziyi asagi iter. */
 private val SatirBoyu = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)

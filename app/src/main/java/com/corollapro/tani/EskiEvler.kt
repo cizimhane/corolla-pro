@@ -95,6 +95,7 @@ internal fun EskiEv(d: Durum.Ekran, tema: Tema, gunduz: Boolean, saat: String, t
                     Menu(R.drawable.ic_ev, "Ana ekran", r, true) { i.sayfa(Sayfa.EV) }
                     Menu(R.drawable.ic_telefon, "CarPlay", r, false, i.carplay)
                     Menu(R.drawable.ic_uygulamalar, "Uygulamalar", r, false) { i.sayfa(Sayfa.UYGULAMALAR) }
+                    Menu(R.drawable.y_surus, "Sürüş", r, false) { i.sayfa(Sayfa.SURUS) }
                     Menu(R.drawable.ic_ayarlar, "Ayarlar", r, false) { i.sayfa(Sayfa.AYARLAR) }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -225,7 +226,7 @@ private fun RowScope.Kisayollar(d: Durum.Ekran, r: Renk, i: Islem, m: Modifier) 
     Kisayol(R.drawable.ic_yansit, "Yansıt", r, m) { i.yansit(false) }
     val radyo by Radyo.hal.collectAsState()
     Kisayol(R.drawable.ic_radyo, if (radyo.acik && radyo.frekans > 0) RadyoKural.yaziyla(radyo.frekans) else "Radyo", r, m, radyo.acik, i.radyo)
-    Kisayol(R.drawable.ic_arama, "Telefon", r, m, tikla = i.bluetooth)
+    Kisayol(R.drawable.ic_arama, "Telefon", r, m) { i.sayfa(Sayfa.TELEFON) }
 }
 
 @Composable

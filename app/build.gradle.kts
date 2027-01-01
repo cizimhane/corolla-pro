@@ -13,8 +13,8 @@ android {
         minSdk = 26
         // 28: Wi-Fi'i uygulamadan acip kapatabilmek icin son surum. Uygulama yalnizca bu araca kurulur.
         targetSdk = 28
-        versionCode = 11
-        versionName = "0.6.0"
+        versionCode = 12
+        versionName = "0.7.0"
         // Istemci kimligi gizli degildir; tek basina hicbir yetki vermez.
         buildConfigField("String", "GITHUB_ISTEMCI", "\"Iv23liM8FsHLdRMvGb6P\"")
         buildConfigField("String", "KAYIT_DEPOSU", "\"cizimhane/corolla-kayit\"")
@@ -39,6 +39,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.github.mik3y:usb-serial-for-android:3.8.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

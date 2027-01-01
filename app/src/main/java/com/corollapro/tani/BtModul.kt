@@ -33,6 +33,8 @@ class BtModul private constructor(private val u: Any) {
         }
     }
 
+    /** Yalnizca hat ve arama durumunu sorar. */
+    fun sorDurum() { yaz(BAG_SOR); yaz(10, 255) }
     fun sor() { yaz(BAG_SOR); yaz(ESLI_SOR, 3) }
     fun baglan(adres: String): Boolean = yazMetin(BAGLAN, 1, adres)
     fun kes() = yaz(BAGLAN, 0)
@@ -68,7 +70,7 @@ class BtModul private constructor(private val u: Any) {
             else -> null
         }
 
-        private fun parca(o: Any?, alan: String): String? {
+        internal fun parca(o: Any?, alan: String): String? {
             val v = when (o) {
                 null -> null
                 is String, is ByteArray -> if (alan == "obj3") o else null
@@ -92,7 +94,7 @@ class BtModul private constructor(private val u: Any) {
             false
         }
 
-        private fun kanal(): Any {
+        internal fun kanal(): Any {
             val t = Class.forName("android.tw.john.TWUtil")
             val u = t.getConstructor(Int::class.javaPrimitiveType).newInstance(8)
             val olay = shortArrayOf(513, 769, 40456.toShort(), 40477.toShort())

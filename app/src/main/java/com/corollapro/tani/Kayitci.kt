@@ -87,6 +87,25 @@ object Kayitci {
         }
     }
 
+    /** Bekleyen butun parcalari tek dosyada toplar; depoya tek seferde gider. */
+    fun paket(): File? {
+        // Buyuk paket bellegi zorlar; on bes megabaytta bolunur.
+        var t = 0L
+        val l = bekleyenler().takeWhile { f -> (t == 0L || t + f.length() < 15L * 1024 * 1024).also { t += f.length() } }
+        if (l.isEmpty()) return null
+        val gecici = File(bekleyenKlasor, "${damga()}-paket.zip.tmp")
+        java.util.zip.ZipOutputStream(FileOutputStream(gecici)).use { z -> z.setLevel(0); for (f in l) { z.putNextEntry(java.util.zip.ZipEntry(f.name)); f.inputStream().use { it.copyTo(z) }; z.closeEntry() } }
+        val hedef = File(bekleyenKlasor, gecici.name.removeSuffix(".tmp"))
+        return if (gecici.renameTo(hedef)) { l.forEach { it.delete() }; hedef } else null
+    }
+
+    fun paketler(): List<File> = bekleyenKlasor.listFiles { f -> f.name.endsWith(".zip") }?.sortedBy { it.name } ?: emptyList()
+
+    /** Kendi ekranimizin goruntusu; telefon sayfalari hic alinmaz. */
+    fun goruntu(ad: String, b: android.graphics.Bitmap) = is_.execute {
+        runCatching { val g = File(bekleyenKlasor, "${damga()}-ekran-$ad.webp.gz.tmp"); GZIPOutputStream(FileOutputStream(g)).use { b.compress(@Suppress("DEPRECATION") android.graphics.Bitmap.CompressFormat.WEBP, 70, it) }; g.renameTo(File(bekleyenKlasor, g.name.removeSuffix(".tmp"))) }
+    }
+
     fun metinDosyasi(ad: String, icerik: String) {
         val gecici = File(bekleyenKlasor, "${damga()}-$ad.gz.tmp")
         GZIPOutputStream(FileOutputStream(gecici)).use { it.write(icerik.toByteArray()) }

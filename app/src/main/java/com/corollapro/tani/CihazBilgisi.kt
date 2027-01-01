@@ -63,6 +63,15 @@ object CihazBilgisi {
             JSONArray((c.getSystemService(Context.SENSOR_SERVICE) as SensorManager).getSensorList(Sensor.TYPE_ALL).map { "${it.stringType} | ${it.name} | ${it.vendor}" })
         }
         bolum("ozellikler") { JSONArray(c.packageManager.systemAvailableFeatures.mapNotNull { it.name }.sorted()) }
+        bolum("bluetooth") {
+            // OBD icin: bu ekranda Android'in kendi Bluetooth'u var mi? Adres ve ad alinmaz.
+            @Suppress("DEPRECATION") val a = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+            JSONObject().put("var", a != null).put("acik", runCatching { a?.isEnabled }.getOrNull() ?: false).put("eslesmis", runCatching { a?.bondedDevices?.size }.getOrNull() ?: -1)
+        }
+        bolum("usb") { JSONArray((c.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager).deviceList.values.map { "%04x:%04x %s".format(it.vendorId, it.productId, it.productName ?: "") }) }
+        bolum("aracAyarlari") { paket(c, "com.dofun.carsetting") }
+        bolum("geriUygulamasi") { paket(c, "com.tw.reverse") }
+        bolum("acilisUygulamasi") { paket(c, "com.tw.bootanimation") }
         bolum("zlink") { paket(c, ZLINK) }
         bolum("uygulamalar") {
             JSONArray(c.packageManager.getInstalledPackages(0).sortedBy { it.packageName }.map {

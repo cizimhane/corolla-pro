@@ -154,7 +154,7 @@ class KayitServisi : Service() {
         val kontak = Durum.nabiz(this)
         Kayitci.olay("servis_basladi", "neden" to neden, "acilistanMs" to SystemClock.elapsedRealtime())
         Durum.ekran { copy(servis = true, zlinkSurum = runCatching { packageManager.getPackageInfo(ZLINK, 0).versionName }.getOrNull()) }
-        if (kontak != null) Bekci.kontakBasi(this)
+        if (kontak != null) yeniKontak() else Yol.yukle(this)
         Bekci.pencereleriUygula(this)
         agiDinle(); yayinlariDinle()
         geri.basla()
@@ -168,6 +168,16 @@ class KayitServisi : Service() {
             if (a.getString("son", "") != anahtar) {
                 runCatching { Kayitci.metinDosyasi("cihaz.json", CihazBilgisi.topla(this@KayitServisi)) }.onSuccess { a.edit().putString("son", anahtar).apply() }
             }
+        }
+        kapsam.launch {
+            // GPS ve OBD, kontagin ilk saniyelerini CarPlay'e birakir.
+            delay(15_000)
+            Yol.basla(this@KayitServisi); Obd.kendiliginden(this@KayitServisi)
+            Yakit.yukle(this@KayitServisi); Servis.yukle(this@KayitServisi)
+            val yakin = Servis.hal.value.firstOrNull { it.yaklasti(if (Yol.sayacGirildi(this@KayitServisi)) Yol.hal.value.sayacKm else -1e9, System.currentTimeMillis()) }
+            Durum.ekran { copy(bakimYakin = yakin?.tur?.ad) }
+            // Hatirlatma yalnizca surusun basinda gorunur.
+            delay(180_000); Durum.ekran { copy(bakimYakin = null) }
         }
         kapsam.launch { nabizDongusu() }
         kapsam.launch { onPlanDongusu() }
@@ -187,7 +197,9 @@ class KayitServisi : Service() {
     }
 
     /** Yeni kontagi kim once gorurse gorsun hazirlik bir kez ve eksiksiz yapilir. */
-    private fun nabiz() { if (Durum.nabiz(this) != null) Bekci.kontakBasi(this) }
+    private fun nabiz() { if (Durum.nabiz(this) != null) yeniKontak() }
+
+    private fun yeniKontak() { Bekci.kontakBasi(this); Yol.yeniKontak(this) }
 
     private suspend fun nabizDongusu() {
         while (true) { delay(if (Oncelik.simdi(this)) 30_000 else 10_000); nabiz()
@@ -364,7 +376,7 @@ class KayitServisi : Service() {
     override fun onDestroy() {
         baglar.forEach { runCatching { unregisterReceiver(it) } }
         agDinleyici?.let { runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
-        sistem.durdur(); kapsam.cancel(); geri.dur(); Ses.dur(); perde.bitir()
+        sistem.durdur(); kapsam.cancel(); geri.dur(); Ses.dur(); perde.bitir(); Yol.dur(this)
         Durum.ekran { copy(servis = false) }
         super.onDestroy()
     }

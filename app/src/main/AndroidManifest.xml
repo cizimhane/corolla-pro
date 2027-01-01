@@ -25,6 +25,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
         android:name=".TaniUygulamasi"
@@ -58,9 +59,26 @@
             android:exported="true"
             android:targetActivity=".AnaSayfa" />
 
+        <!-- OBD kablosu takilinca "hep bunu kullan" izni kalici olsun diye; ekranda hicbir sey cizmez. -->
+        <activity
+            android:name=".UsbAlici"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_obd" />
+        </activity>
+
         <service
             android:name=".KayitServisi"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <receiver
             android:name=".BaslatAlici"

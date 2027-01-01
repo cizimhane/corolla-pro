@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FTDI, CH340/CH341, CP210x, PL2303: USB'li ELM327 kablolarinda kullanilan seri port yongalari -->
+    <usb-device vendor-id="1027" />
+    <usb-device vendor-id="6790" />
+    <usb-device vendor-id="4292" />
+    <usb-device vendor-id="1659" />
+</resources>

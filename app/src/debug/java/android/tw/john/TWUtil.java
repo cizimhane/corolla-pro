@@ -11,6 +11,7 @@ import java.util.Map;
 public class TWUtil {
     public static class TWObject { public Object obj3, obj4; }
     private static int hfp = 0;
+    private static int arama = 0;
     private static int frekans = 9810;
     private int kanal = 0;
     private static int ses = 24; private static boolean acildi = false;
@@ -47,6 +48,11 @@ public class TWUtil {
             if (ne == 40448) radyo(40448, a, 0, null);
             return 0;
         }
+        if (ne == 3 && a == 1 && hfp == 2) yolla(30, 4, 0, "001122AABBCC", "Deneme iPhone");
+        if (ne == 22 && a == 255 && hfp == 2) { String[][] r = {{"Ayşe Deneme", "+90 532 111 22 33"}, {"Burak Deneme", "0533 444 55 66"}, {"Çınar Deneme", "0212 555 00 11"}}; for (int i = 0; i < r.length; i++) yolla(40 + i * 10, 24, i, r[i][1], r[i][0]); }
+        if (ne == 26 && hfp == 2) { yolla(40, 27, 0, "05334445566", "Burak Deneme"); yolla(50, 27, 1 | (1 << 24), "02125550011", null); yolla(60, 27, 2 | (3 << 24), "05321112233", "Ayşe Deneme"); }
+        if (ne == 10 && a == 255) yolla(30, 11, arama, arama == 0 ? null : "05321112233", null);
+        if (ne == 10 && a == 0) { arama = 0; yolla(50, 11, 0, null, null); }
         if (ne == 3 && a == 3) { yolla(40, 4, 1, "001122AABBCC", "Deneme iPhone"); yolla(50, 4, 2, "001122AABBDD", "Eski telefon"); }
         if (ne == 6 && a == 0) yolla(50, 7, 0, null, null);
         return 0;
@@ -64,6 +70,8 @@ public class TWUtil {
         return 0;
     }
     public int write(int ne, int a, int b, Object x, Object y) {
+        android.util.Log.i("SahteModul", kanal + ":" + ne + "," + a + " metin");
+        if (ne == 10 && a == 3) { arama = 2; yolla(300, 11, 3, String.valueOf(x), null); yolla(2000, 11, 2, String.valueOf(x), null); }
         if (ne == 6 && a == 1 && "001122AABBCC".equals(x)) { yolla(50, 7, 1, null, null); yolla(1800, 7, 2, null, null); }
         return 0;
     }
