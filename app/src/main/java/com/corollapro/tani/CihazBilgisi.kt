@@ -72,7 +72,7 @@ object CihazBilgisi {
         }
         bolum("izinler") {
             val p = c.packageManager.getPackageInfo(c.packageName, PackageManager.GET_PERMISSIONS)
-            JSONArray(p.requestedPermissions.orEmpty().filterIndexed { n, _ -> p.requestedPermissionsFlags[n] and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED != 0 }.map { it.substringAfterLast('.') } + if (Settings.System.canWrite(c)) listOf("ayar_yazma") else emptyList())
+            JSONArray(p.requestedPermissions.orEmpty().filterIndexed { n, _ -> p.requestedPermissionsFlags!![n] and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED != 0 }.map { it.substringAfterLast('.') } + if (Settings.System.canWrite(c)) listOf("ayar_yazma") else emptyList())
         }
         bolum("ekranAyarlari") {
             // Geri vites sesi ve ZLink turunun nerede tutuldugunu gormek icin yalnizca ilgili anahtarlar.
