@@ -94,10 +94,10 @@ private fun Tuslar(h: Telefon.Hal, p: Palet) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Yz(h.telefonAdi ?: "Telefon bağlı", 26, p.soluk)
             Spacer(Modifier.weight(1f))
-            val bulunan = remember(no, h.rehber) { if (no.length < 3) emptyList() else h.rehber.filter { no in Telefon.temiz(it.numara) }.take(3) }
+            val bulunan = remember(no, h.rehber) { if (no.length < 3) emptyList() else h.rehber.filter { no in Numara.temiz(it.numara) }.take(3) }
             Yz(no.ifEmpty { "Numara gir" }, 60, if (no.isEmpty()) p.soluk else p.yazi, if (no.isEmpty()) FontWeight.Light else FontWeight.Medium, baslik = true, harf = -1f)
             Spacer(Modifier.height(10.dp))
-            Column(Modifier.height(168.dp)) { bulunan.forEach { k -> Row(Modifier.fillMaxWidth().height(56.dp).clickable(role = Role.Button) { no = Telefon.temiz(k.numara) }, verticalAlignment = Alignment.CenterVertically) { Yz(k.gorunen, 26, p.yazi, m = Modifier.weight(1f)); Yz(k.numara, 24, p.soluk) } } }
+            Column(Modifier.height(168.dp)) { bulunan.forEach { k -> Row(Modifier.fillMaxWidth().height(56.dp).clickable(role = Role.Button) { no = Numara.temiz(k.numara) }, verticalAlignment = Alignment.CenterVertically) { Yz(k.gorunen, 26, p.yazi, m = Modifier.weight(1f)); Yz(k.numara, 24, p.soluk) } } }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Yuvarlak(R.drawable.y_arama_dolu, "Ara", if (no.isEmpty()) p.secili else Yesil, if (no.isEmpty()) p.soluk else Color.White, 112) { if (no.isNotEmpty()) { Telefon.ara(no); no = "" } }

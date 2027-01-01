@@ -49,7 +49,7 @@ class YolTest {
     }
 
     @Test fun `elm yanitlari`() {
-        assertEquals(setOf(0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x13, 0x15, 0x1C, 0x1F, 0x20), ElmCozucu.destek("SEARCHING...\r4100BE3FA813\r\r>", 0))
+        assertEquals(setOf(0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x13, 0x15, 0x1C, 0x1F, 0x20), ElmCozucu.destek("SEARCHING...\r4100BE3FA813\r\r>", 0))
         fun v(p: String, s: String) = ElmCozucu.isle(ObdVeri(), p, ElmCozucu.veri(s, p)!!)
         assertEquals(1726, v("0C", "410C1AF8\r\r>").devir); assertEquals(83, v("05", "41057B\r>").hararet); assertEquals(14.1, v("42", "41 42 37 14\r>").aku!!, .01)
         assertEquals(-3.9, v("07", "41077B\r>").uzunDuzeltme!!, .05); assertEquals(3.5, v("10", "4110015E\r>").maf!!, .01)
@@ -60,8 +60,8 @@ class YolTest {
     }
 
     @Test fun `ayni numara farkli yazimlar`() {
-        assertTrue(Telefon.ayni("+90 532 111 22 33", "05321112233")); assertFalse(Telefon.ayni("05321112233", "05321112234")); assertTrue(Telefon.ayni("155", "155")); assertFalse(Telefon.ayni("155", "112"))
-        assertEquals("+905321112233", Telefon.temiz("+90 (532) 111-22-33"))
+        assertTrue(Numara.ayni("+90 532 111 22 33", "05321112233")); assertFalse(Numara.ayni("05321112233", "05321112234")); assertTrue(Numara.ayni("155", "155")); assertFalse(Numara.ayni("155", "112"))
+        assertEquals("+905321112233", Numara.temiz("+90 (532) 111-22-33"))
     }
 
     @Test fun `yazi bicimleri`() {

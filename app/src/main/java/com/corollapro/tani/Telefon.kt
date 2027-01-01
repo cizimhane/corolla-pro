@@ -11,6 +11,13 @@ enum class AramaTuru { CEVAPSIZ, GELEN, GIDEN }
 data class SonArama(val kisi: Kisi, val tur: AramaTuru)
 enum class Gorusme { YOK, GELEN, SURUYOR, ARANIYOR }
 
+/** Numara karsilastirma; Android'e bagli degildir. */
+object Numara {
+    fun temiz(s: String) = s.filter { it.isDigit() || it in "+*#" }
+    /** Ulke kodu ve bosluk farkini yok sayar. */
+    fun ayni(a: String, b: String) = temiz(a).takeLast(10).let { it.length >= 7 && it == temiz(b).takeLast(10) } || temiz(a) == temiz(b)
+}
+
 /**
  * Ekranin kendi Bluetooth modulu uzerinden telefon. CarPlay bagliyken modul aramalari CarPlay'e birakir;
  * bu sayfa o yuzden yalnizca CarPlay yokken calisir. Kanal yalnizca sayfa acikken dinlenir, cunku fabrika
@@ -71,9 +78,8 @@ object Telefon {
     }
 
     // --- Komutlar ---
-    fun temiz(s: String) = s.filter { it.isDigit() || it in "+*#" }
     fun ara(numara: String) {
-        val n = temiz(numara)
+        val n = Numara.temiz(numara)
         if (n.isEmpty() || !hal.value.bagli || hal.value.gorusme != Gorusme.YOK) return
         yazMetin(ARA, 3, n)
         hal.value = hal.value.copy(gorusme = Gorusme.ARANIYOR, kim = kisiBul(n))
@@ -96,9 +102,7 @@ object Telefon {
     private fun baglanmaSuresi() { el.postDelayed({ hal.value = hal.value.copy(baglaniyor = null) }, 20_000) }
     fun kes() = yaz(BAGLAN, 0)
 
-    private fun kisiBul(n: String): Kisi = hal.value.rehber.firstOrNull { ayni(it.numara, n) } ?: Kisi(null, n)
-    /** +90, 0 ve boslukla yazilan ayni numarayi eslestirir. */
-    fun ayni(a: String, b: String) = temiz(a).takeLast(10).let { it.length >= 7 && it == temiz(b).takeLast(10) } || temiz(a) == temiz(b)
+    private fun kisiBul(n: String): Kisi = hal.value.rehber.firstOrNull { Numara.ayni(it.numara, n) } ?: Kisi(null, n)
 
     private fun geldi(m: Message) {
         val bir = BtModul.parca(m.obj, "obj3"); val iki = BtModul.parca(m.obj, "obj4")
