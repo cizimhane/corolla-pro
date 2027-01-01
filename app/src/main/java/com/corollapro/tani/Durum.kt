@@ -26,6 +26,7 @@ object Durum {
         val wifiAcik: Boolean = false,
         val zlinkKip: String? = null,
         val gmsBozuk: Boolean = false,
+        val yansitma: Boolean = false,
         val sayacKapali: Int = 0,
         val sayacAcik: Int = 0,
     )

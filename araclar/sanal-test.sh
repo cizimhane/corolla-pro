@@ -51,6 +51,9 @@ adb shell am start -f 0x10008000 -n $P/.AnaEkran --es ornekKod 1 >/dev/null; sle
 adb shell input keyevent HOME; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode mirror >/dev/null; sleep 2; cek 5b-kip-uyarisi
 bak "yanlis kip uyarisi" "ekranda 'yansıtma kipinde'"
 dokun Uygulamalar; sleep 4; cek 5c-uygulamalar
+adb shell input keyevent HOME; sleep 2; dokun Yansıt; sleep 2; cek 5d-yansit
+bak "yansitma sayfasi" "ekranda 'zj-airplay'"
+adb shell input keyevent HOME; sleep 1; adb shell su 0 date 010110002027.00; sleep 3; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode carplay_wireless >/dev/null; sleep 2; cek 5e-gunduz
 # Kontak kapanisini taklit et: surec oldurulur, acilis yayini gelir
 adb shell am kill $P; adb shell input keyevent HOME; sleep 2; adb shell "kill -9 \$(pidof $P)"; sleep 2
 adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p $P >/dev/null; sleep 8

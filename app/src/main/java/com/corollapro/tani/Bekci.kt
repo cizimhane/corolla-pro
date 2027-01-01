@@ -23,6 +23,7 @@ object Bekci {
 
     /** Kontagin basinda bir kez: ekranin tek Wi-Fi karti CarPlay'e kalsin. */
     fun kontakBasi(c: Context) {
+        Durum.ekran { copy(yansitma = false) }
         if (!wifiKapatAcik(c) || !wifiAcikMi(c)) return
         Kayitci.olay("bekci_wifi", "kapatildi" to wifiAc(c, false))
     }

@@ -32,7 +32,7 @@ object Maske {
     fun iz(s: String): String = MessageDigest.getInstance("SHA-256")
         .digest(("corolla" + s).toByteArray()).take(3).joinToString("") { "%02x".format(it) }
 
-    private val hassas = Regex("serial|imei|imsi|iccid|macaddr|bdaddr|wifi.*mac|phone|operator.numeric|token|password", RegexOption.IGNORE_CASE)
+    private val hassas = Regex("serial|mfi|imei|imsi|iccid|macaddr|bdaddr|wifi.*mac|phone|operator.numeric|token|password", RegexOption.IGNORE_CASE)
     private val ekHassas = Regex("number|contact|address|serial|imei|mac$|token|password|ssid|(?<!package)(?<!class)name$", RegexOption.IGNORE_CASE)
 
     /** Yayin eklerinde kisisel olabilecek alanlar. phoneMode gibi teknik alanlar acik kalir. */

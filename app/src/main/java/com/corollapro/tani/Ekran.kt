@@ -127,7 +127,7 @@ private fun Karne(d: Durum.Ekran, wifiKapat: Boolean, pencereGizle: Boolean, wif
     Spacer(Modifier.weight(1f))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Anahtar("Kontakta Wi-Fi'ı kapat", wifiKapat, Modifier.weight(1f), wifiKapatDegis)
-        Anahtar("Hata pencerelerini gizle", pencereGizle, Modifier.weight(1f), pencereDegis)
+        Anahtar("Hata uyarısını gizle", pencereGizle, Modifier.weight(1f), pencereDegis)
     }
 }
 

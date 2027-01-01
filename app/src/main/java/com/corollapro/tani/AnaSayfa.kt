@@ -52,6 +52,7 @@ import java.util.TimeZone
 /** Studyo tasarimli ana ekran. Kontakta sistem bunu kendisi acar; CarPlay onune hicbir sey cikarmaz. */
 class AnaSayfa : ComponentActivity() {
     private var cekmece by mutableStateOf(false)
+    private var yansit by mutableStateOf(false)
     private var bildiri by mutableStateOf<String?>(null)
 
     override fun onCreate(b: Bundle?) {
@@ -59,19 +60,29 @@ class AnaSayfa : ComponentActivity() {
         if (Guvence.cokTekrar(this)) { guvenliEkran(); return }
         KayitServisi.baslat(this, "ana_ekran")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { cekmece = false }
+            override fun handleOnBackPressed() { cekmece = false; yansit = false }
         })
         setContent {
             val d by Durum.akis.collectAsState()
             AnaSayfaEkrani(
-                d = d, cekmece = cekmece, bildiri = bildiri,
-                carplay = { ac(ZLINK, "ZLink bu ekranda bulunamadı.") },
+                d = d, cekmece = cekmece, yansit = yansit, bildiri = bildiri,
+                carplay = {
+                    // Yansitmadan donuste tek Wi-Fi karti yeniden CarPlay'e birakilir.
+                    if (Durum.akis.value.yansitma) { Durum.ekran { copy(yansitma = false) }; Bekci.wifiAc(this, false) }
+                    yansit = false; ac(ZLINK, "ZLink bu ekranda bulunamadı.")
+                },
+                yansitAc = { cekmece = false; yansit = it },
+                yansitBasla = { kablosuz ->
+                    Durum.ekran { copy(yansitma = true) }
+                    Kayitci.olay("yansitma", "kablosuz" to kablosuz, "wifi" to (kablosuz && Bekci.wifiAc(this, true)))
+                    ac(ZLINK, "ZLink bu ekranda bulunamadı.")
+                },
                 tus = ::medyaTusu,
                 radyo = { ac("com.tw.radio", "Radyo bu ekranda bulunamadı.") },
                 bluetooth = { ac("com.tw.bt", "Bluetooth uygulaması bulunamadı.") },
                 ayarlar = { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } },
                 tani = { startActivity(Intent(this, AnaEkran::class.java)) },
-                cekmeceAc = { cekmece = it }, uygulamaAc = { ac(it, "Uygulama açılamadı."); cekmece = false },
+                cekmeceAc = { cekmece = it; yansit = false }, uygulamaAc = { ac(it, "Uygulama açılamadı."); cekmece = false },
                 uyari = { u ->
                     when (u) {
                         Uyari.KIP -> ac(ZLINK, "ZLink bu ekranda bulunamadı.")
@@ -84,7 +95,7 @@ class AnaSayfa : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); cekmece = false }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); cekmece = false; yansit = false }
 
     private fun ac(paket: String, yoksa: String) { if (!Bekci.ac(this, paket)) bildiri = yoksa }
 
@@ -133,7 +144,7 @@ private fun Simge(r: Int, renk: Color, boy: Int = 32) = Image(painterResource(r)
 
 @Composable
 private fun AnaSayfaEkrani(
-    d: Durum.Ekran, cekmece: Boolean, bildiri: String?, carplay: () -> Unit, tus: (Int) -> Unit, radyo: () -> Unit, bluetooth: () -> Unit,
+    d: Durum.Ekran, cekmece: Boolean, yansit: Boolean, yansitAc: (Boolean) -> Unit, yansitBasla: (Boolean) -> Unit, bildiri: String?, carplay: () -> Unit, tus: (Int) -> Unit, radyo: () -> Unit, bluetooth: () -> Unit,
     ayarlar: () -> Unit, tani: () -> Unit, cekmeceAc: (Boolean) -> Unit, uygulamaAc: (String) -> Unit, uyari: (Uyari) -> Unit,
 ) {
     var simdi by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -146,13 +157,14 @@ private fun AnaSayfaEkrani(
         Image(painterResource(if (gunduz) R.drawable.studyo_gunduz else R.drawable.studyo_gece), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(104.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-                Menu(R.drawable.ic_ev, "Ana ekran", r, !cekmece) { cekmeceAc(false) }
+                Menu(R.drawable.ic_ev, "Ana ekran", r, !cekmece && !yansit) { cekmeceAc(false) }
                 Menu(R.drawable.ic_telefon, "CarPlay", r, false, carplay)
                 Menu(R.drawable.ic_uygulamalar, "Uygulamalar", r, cekmece) { cekmeceAc(true) }
                 Menu(R.drawable.ic_tani, "Bağlantı karnesi", r, false, tani)
                 Menu(R.drawable.ic_ayarlar, "Ayarlar", r, false, ayarlar)
             }
             if (cekmece) Cekmece(r, uygulamaAc)
+            else if (yansit) Yansit(r, yansitBasla)
             else Box(Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 24.dp, bottom = 24.dp)) {
                 Column(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 30.dp)) {
                     Metin(remember(dakika) { SimpleDateFormat("HH:mm", Locale.US).format(Date(simdi)) }, 84, r.yazi, if (gunduz) FontWeight.Medium else FontWeight.Light)
@@ -165,13 +177,13 @@ private fun AnaSayfaEkrani(
                     if (alt != null) Metin(alt, 20, r.ikincil, hiza = TextAlign.End)
                 }
                 Column(Modifier.align(Alignment.BottomCenter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val u = Karar.uyari(k?.bagli == true, d.zlinkKip, d.wifiAcik && !d.gonderiliyor, d.gmsBozuk)
+                    val u = Karar.uyari(k?.bagli == true || d.yansitma, d.zlinkKip, d.wifiAcik && !d.gonderiliyor, d.gmsBozuk)
                     if (bildiri != null) Serit(bildiri, null, r) {} else if (u != null) when (u) {
                         Uyari.KIP -> Serit("ZLink yansıtma kipinde, CarPlay bağlanmaz. ZLink'te CarPlay'i seç.", "ZLink'i aç", r) { uyari(u) }
                         Uyari.WIFI -> Serit("Ekranın Wi-Fi'ı açık. CarPlay'in bağlanmasını engeller.", "Wi-Fi'ı kapat", r) { uyari(u) }
                         Uyari.GMS -> Serit("Google Play Hizmetleri yine çöküyor. Açılan sayfada güncellemelerini kaldır.", "Sayfayı aç", r) { uyari(u) }
                     }
-                    Cubuk(r, k?.bagli == true, carplay, tus, radyo, bluetooth) { cekmeceAc(true) }
+                    Cubuk(r, k?.bagli == true, carplay, tus, { yansitAc(true) }, radyo, bluetooth) { cekmeceAc(true) }
                 }
             }
         }
@@ -207,7 +219,7 @@ private fun Serit(s: String, dugme: String?, r: Renk, tikla: () -> Unit) = Row(
 }
 
 @Composable
-private fun Cubuk(r: Renk, bagli: Boolean, carplay: () -> Unit, tus: (Int) -> Unit, radyo: () -> Unit, bluetooth: () -> Unit, uygulamalar: () -> Unit) = Row(
+private fun Cubuk(r: Renk, bagli: Boolean, carplay: () -> Unit, tus: (Int) -> Unit, yansit: () -> Unit, radyo: () -> Unit, bluetooth: () -> Unit, uygulamalar: () -> Unit) = Row(
     Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(30.dp)).background(r.cam).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Row(Modifier.width(300.dp).height(84.dp).clip(RoundedCornerShape(20.dp)).background(r.ana).clickable(role = Role.Button, onClick = carplay), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -222,6 +234,7 @@ private fun Cubuk(r: Renk, bagli: Boolean, carplay: () -> Unit, tus: (Int) -> Un
     Spacer(Modifier.weight(1f))
     Box(Modifier.width(1.dp).height(56.dp).background(r.cizgi))
     Spacer(Modifier.width(12.dp))
+    Kisayol(R.drawable.ic_yansit, "Yansıt", r, yansit)
     Kisayol(R.drawable.ic_radyo, "Radyo", r, radyo)
     Kisayol(R.drawable.ic_bluetooth, "Bluetooth", r, bluetooth)
     Kisayol(R.drawable.ic_uygulamalar, "Uygulamalar", r, uygulamalar)
@@ -231,6 +244,34 @@ private fun Cubuk(r: Renk, bagli: Boolean, carplay: () -> Unit, tus: (Int) -> Un
 private fun Kisayol(simge: Int, ad: String, r: Renk, tikla: () -> Unit) = Column(
     Modifier.width(124.dp).height(88.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = tikla), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
 ) { Simge(simge, r.yazi); Spacer(Modifier.height(6.dp)); Metin(ad, 20, r.yazi, satir = 1) }
+
+/** iPhone ekranini ZLink'in kendi yansitmasiyla gosterme adimlari. CarPlay ile ayni anda calismaz. */
+@Composable
+private fun Yansit(r: Renk, basla: (Boolean) -> Unit) = Column(
+    Modifier.fillMaxSize().padding(top = 24.dp, end = 24.dp, bottom = 24.dp).clip(RoundedCornerShape(30.dp)).background(r.cam).padding(28.dp),
+) {
+    Metin("Telefonu ekrana yansıt", 34, r.yazi, FontWeight.Medium)
+    Spacer(Modifier.height(6.dp))
+    Metin("YouTube dahil telefonda açtığın görüntü burada görünür. Yalnızca park hâlinde kullan.", 24, r.ikincil, satir = 2)
+    Spacer(Modifier.height(22.dp))
+    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+        Yol(r, "Kabloyla", listOf("iPhone'u ekranın USB girişine tak.", "ZLink'te sağ alttaki simgeyle yansıtmaya geç.", "Telefonda “Güven”e dokun."), "ZLink'i aç", Modifier.weight(1f)) { basla(false) }
+        Yol(r, "Kablosuz", listOf("iPhone'da Kişisel Erişim Noktası'nı aç.", "ZLink'te yansıtmayı, sonra kablosuzu seç.", "iPhone'da Ekran Yansıtma'dan zj-airplay'i seç."), "Wi-Fi'ı ve ZLink'i aç", Modifier.weight(1f)) { basla(true) }
+    }
+}
+
+@Composable
+private fun Yol(r: Renk, ad: String, adimlar: List<String>, dugme: String, m: Modifier, tikla: () -> Unit) = Column(m.fillMaxHeight()) {
+    Metin(ad, 28, r.yazi, FontWeight.SemiBold)
+    adimlar.forEachIndexed { i, s ->
+        Spacer(Modifier.height(12.dp))
+        Row { Metin("${i + 1}", 24, r.ikincil, m = Modifier.width(30.dp)); Metin(s, 24, r.yazi, satir = 3) }
+    }
+    Spacer(Modifier.weight(1f))
+    Box(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(20.dp)).background(r.ana).clickable(role = Role.Button, onClick = tikla), contentAlignment = Alignment.Center) {
+        Metin(dugme, 26, r.anaYazi, FontWeight.SemiBold, satir = 1)
+    }
+}
 
 private class Uyg(val paket: String, val ad: String, val simge: ImageBitmap)
 

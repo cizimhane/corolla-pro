@@ -4,6 +4,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MaskeTest {
+    @Test fun `cihaz kimligi anahtari gizlenir`() = org.junit.Assert.assertTrue(Maske.hassasAnahtar("persist.zj.mfi.id"))
+
     private fun yok(girdi: String, gizli: String) = Maske.metin(girdi).let { assertFalse("$it", it.contains(gizli)) }
 
     @Test fun `kisisel bilgiler gizlenir`() {
