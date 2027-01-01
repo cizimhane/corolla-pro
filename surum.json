@@ -1,7 +1,7 @@
 {
- "kod": 10,
- "ad": "0.5.0",
+ "kod": 11,
+ "ad": "0.6.0",
  "adres": "https://raw.githubusercontent.com/cizimhane/corolla-pro/gh-pages/CorollaTani.apk",
- "sha256": "fe5437918de82533a454079fa730cc276f807cd007eacddd81bd4c576f0be7f4",
- "notlar": "İnternet ve Yansıt tek dokunuşla çalışır. Geri viteste müzik sürer. CarPlay doğru telefonu arar."
+ "sha256": "9729d9504461db942513f63c23ebcdf29a48c8e95c07024903b9e1ac85e1a74a",
+ "notlar": "Üç yeni ana ekran. CarPlay açıkken uygulama geri çekilir. Arama bitince radyo, yansıtma bitince CarPlay kendisi döner."
 }
