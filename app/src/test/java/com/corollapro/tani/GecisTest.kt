@@ -10,7 +10,7 @@ class GecisTest {
         assertFalse(Karar.perde(d, true, 1_000, false))
         assertFalse(Karar.perde(d, false, 1_000, true))
         assertFalse(Karar.perde(d.copy(geriVites = true), false, 1_000, false))
-        assertFalse(Karar.perde(d.copy(arama = true), false, 1_000, false))
+        assertFalse(Karar.perde(d.copy(konusma = true), false, 1_000, false))
         assertFalse(Karar.perde(d.copy(zlinkOnde = false), false, 1_000, false))
         assertFalse(Karar.perde(d.copy(yansitma = true), false, 1_000, false))
         assertFalse(Karar.perde(d.copy(gecis = null), false, 1_000, false))

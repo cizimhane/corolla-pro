@@ -38,6 +38,9 @@ object Radyo {
     private var istendi = false
     private var geriAlma = 0
     private var acilisMs = 0L
+    private var aramaOncesi = false
+    private var kaybetti = false
+    private var kesintiMs = -1L
     private val hafiza = sortedMapOf<Int, Istasyon>()
 
     private fun p(c: Context) = c.getSharedPreferences("radyo", Context.MODE_PRIVATE)
@@ -73,22 +76,46 @@ object Radyo {
 
     fun ac(c: Context) {
         if (!baglan(c)) return
-        istendi = true; geriAlma = 0; acilisMs = SystemClock.elapsedRealtime()
+        istendi = true; geriAlma = 0; kaybetti = false; kesintiMs = -1; acilisMs = SystemClock.elapsedRealtime()
         yaz(KAYNAK_ON, 192, 1); yaz(KAYNAK, 1); yaz(DURUM, 255)
         hal.value = hal.value.copy(acik = true)
         Kayitci.olay("radyo", "ac" to true)
     }
 
     fun kapat() {
-        istendi = false
+        istendi = false; aramaOncesi = false; kesintiMs = -1
         if (u == null) return
         yaz(KAYNAK_ON, 192, 129)
         hal.value = hal.value.copy(acik = false, araniyor = false)
         Kayitci.olay("radyo", "ac" to false)
     }
 
+    /** Arama ya da zil basladi; radyo caliyorduysa bitince donulur. */
+    fun aramaBasladi() { is_.removeCallbacks(don); aramaOncesi = aramaOncesi || istendi }
+
+    /** ZLink arama bitince bir an muzik kanalini acip kapattigi icin biraz beklenir. */
+    fun aramaBitti() { if (aramaOncesi) { is_.removeCallbacks(don); is_.postDelayed(don, 2_500) } }
+
+    private val don = Runnable {
+        val c = uygulama
+        if (aramaOncesi && c != null && !mesgul()) { aramaOncesi = false; Kayitci.olay("radyo_dondu", "neden" to "arama"); ac(c) }
+        else if (Durum.akis.value.geriVites) aramaBitti()
+        else if (!Durum.akis.value.arama) aramaOncesi = false
+    }
+
+    /** Geri viteste ses kaynagi degistiyse vites cikinca radyo yeniden secilir. */
+    fun geriBitti() { is_.postDelayed({ val c = uygulama; if (istendi && kaybetti && c != null && !mesgul()) { Kayitci.olay("radyo_dondu", "neden" to "geri_vites"); ac(c) } }, 1_000) }
+
+    /** CarPlay baglanirken muzik kanalini cok kisa acip kapatir; bu radyoyu susturmasin. */
+    fun baskaSesBitti() {
+        val c = uygulama ?: return
+        if (kesintiMs < 0 || SystemClock.elapsedRealtime() - kesintiMs > 3_000) return
+        kesintiMs = -1
+        is_.postDelayed({ if (!mesgul() && !istendi) { Kayitci.olay("radyo_dondu", "neden" to "kisa_kesinti"); ac(c) } }, 1_200)
+    }
+
     /** CarPlay, arama ya da baska bir ses basladiginda radyo geri istenmez. */
-    fun baskaSes() { istendi = false; if (hal.value.acik) hal.value = hal.value.copy(acik = false) }
+    fun baskaSes() { if (istendi && !Durum.akis.value.arama) kesintiMs = SystemClock.elapsedRealtime(); istendi = false; if (hal.value.acik) hal.value = hal.value.copy(acik = false) }
 
     fun git(c: Context, f: Int) { if (!hal.value.acik) ac(c); val k = f.coerceIn(8750, 10800); yaz(KANAL, 255, k); frekans(k) }
     fun adim(c: Context, yon: Int) { val f = hal.value.frekans; if (f > 0) git(c, RadyoKural.sonraki(f, yon)) }
@@ -151,6 +178,7 @@ object Radyo {
             ODAK, KAYNAK -> {
                 val radyoda = m.arg1 == 1
                 Kayitci.olay("radyo_kaynak", "kod" to m.what, "deger" to m.arg1, "istendi" to istendi, "ms" to SystemClock.elapsedRealtime() - acilisMs)
+                if (!radyoda && istendi && mesgul()) kaybetti = true
                 if (radyoda) hal.value = hal.value.copy(acik = true)
                 else if (istendi && geriAlma < 3 && !mesgul()) { geriAlma++; is_.postDelayed({ if (istendi && !mesgul()) { yaz(KAYNAK_ON, 192, 1); yaz(KAYNAK, 1) } }, 500) }
                 else if (m.what == KAYNAK || !istendi) hal.value = hal.value.copy(acik = false)

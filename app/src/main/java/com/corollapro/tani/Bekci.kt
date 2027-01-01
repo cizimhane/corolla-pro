@@ -76,7 +76,7 @@ class CokmeSayaci(private val esik: Int = 4, private val pencereMs: Long = 60_00
     }
 }
 
-enum class Uyari { KIP, TELEFON, WIFI, GMS }
+enum class Uyari { KIP, TELEFON, WIFI, GMS, SURUM, INTERNET }
 
 object Karar {
     private val yansitma = Regex("mirror|airplay|dlna|hicar|carlife", RegexOption.IGNORE_CASE)
@@ -94,6 +94,13 @@ object Karar {
 
     fun carplayAcilsin(k: Kontak, sonAcilan: String?, simdiMs: Long, geriVites: Boolean, arama: Boolean) =
         !k.bagli && k.no != sonAcilan && simdiMs - k.basMs < 90_000 && !geriVites && !arama
+
+    /** Yolda kendiliginden kopan CarPlay yeniden baglanir; internet, yansitma ya da baska bir secim surerken karisilmaz. */
+    fun yenidenBaglan(d: Durum.Ekran, deneme: Int) = deneme < 2 && !d.bagli && d.gecis == null && !d.yansitma && !d.wifiAcik && !d.internet && !d.gonderiliyor &&
+        !d.geriVites && !d.arama && (d.zlinkKip == null || d.zlinkKip.contains("carplay", true))
+
+    /** Yansitma bitince CarPlay'e yalnizca surucu hala yansitma sayfasinda ya da ana ekrandaysa donulur. */
+    fun yansitmadanDon(d: Durum.Ekran, anaEkranOnde: Boolean) = d.yansitma && !d.yansiyor && !d.bagli && d.gecis == null && !d.geriVites && !d.arama && (d.zlinkOnde || anaEkranOnde)
 
     /** Baglanti sayfasinin ustu yalnizca baglanti suresince ve ZLink ondeyken kapatilir. */
     fun perde(d: Durum.Ekran, bagli: Boolean, simdiMs: Long, kapatildi: Boolean) =

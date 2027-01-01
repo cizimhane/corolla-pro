@@ -52,17 +52,15 @@
             </intent-filter>
         </activity>
 
-        <activity
+        <!-- Eski surumlerin kisayollari Baglanti bolumune acilir. -->
+        <activity-alias
             android:name=".AnaEkran"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape" />
+            android:targetActivity=".AnaSayfa" />
 
         <service
             android:name=".KayitServisi"
-            android:exported="false"
-            android:foregroundServiceType="location" />
+            android:exported="false" />
 
         <receiver
             android:name=".BaslatAlici"

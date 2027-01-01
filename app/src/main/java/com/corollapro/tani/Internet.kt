@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 
 /** Ekranin Wi-Fi'ini yalnizca istenen is suresince acar. Kullanici dugmeye bastiginda calisir, CarPlay bu surede kopar. */
 object Internet {
+    private val ARAMA_ANLARI = setOf(2_000L, 5_000L, 10_000L, 18_000L, 30_000L)
     const val YOK = "İnternete ulaşılamadı. iPhone'da Kişisel Erişim Noktası sayfasını açık tutup yeniden dene."
 
     fun varMi(c: Context): Boolean {
@@ -48,7 +49,8 @@ object Internet {
         var g = 0L
         while (g < ms) {
             if (varMi(c)) return true
-            @Suppress("DEPRECATION") if (g > 0 && g % 6_000 == 0L) runCatching { w.startScan(); w.reconnect() }
+            // Android uygulamaya iki dakikada dort arama hakki verir; hepsi ilk saniyelere yayilir.
+            @Suppress("DEPRECATION") if (g in ARAMA_ANLARI) runCatching { w.startScan(); w.reconnect() }
             delay(200); g += 200
         }
         return varMi(c)
@@ -57,9 +59,11 @@ object Internet {
     /** Dugmelerin tek dokunusla isleyebilmesi icin bir kez verilen iki izin. */
     fun izinlerTamam(c: Context) = Settings.System.canWrite(c) && YansitmaYardimci.onayli(c)
 
-    suspend fun ile(c: Context, yap: suspend () -> Unit): Boolean {
+    /** [don] verilirse is bitince CarPlay yeniden baglanir; guncelleme penceresinin onune gecmesin diye orada kullanilmaz. */
+    suspend fun ile(c: Context, don: Boolean = false, yap: suspend () -> Unit): Boolean {
         if (varMi(c)) { yap(); return true }
         val benActim = !Bekci.wifiAcikMi(c)
+        val bagliydi = Durum.akis.value.bagli
         Durum.ekran { copy(gonderiliyor = true, hata = null) }
         try {
             if (benActim) wifiAc(c)
@@ -69,6 +73,7 @@ object Internet {
         } finally {
             Durum.ekran { copy(gonderiliyor = false) }
             if (benActim) Bekci.wifiAc(c, false)
+            if (don && benActim && bagliydi) KayitServisi.baslat(c, "is_bitti", KayitServisi.CARPLAY)
         }
     }
 }

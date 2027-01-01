@@ -151,12 +151,12 @@ object Gecis {
                     bekle(60_000) { kipte() || !d().yansitma }
                 }
                 if (!Internet.varMi(c)) {
-                    rehber("iPhone'da Kişisel Erişim Noktası sayfasını aç ya da kabloyu tak.")
-                    bekle(90_000) { Internet.varMi(c) || d().yansiyor || !d().yansitma || (d().usbBagli) }
+                    rehber("iPhone'da Ayarlar, Kişisel Erişim Noktası sayfasını aç")
+                    bekle(90_000) { Internet.varMi(c) || d().yansiyor || !d().yansitma }
                 }
                 // ZLink yayin adini tur degistikten birkac saniye sonra duyurur.
                 bekle(5_000) { d().yayinAdi != null || d().yansiyor || !d().yansitma }
-                fun adim() = "iPhone'da Denetim Merkezi'ni aç, Ekran Yansıtma'ya dokun, ${d().yayinAdi?.let { "“$it”" } ?: "araç ekranının adını"} seç. Kabloda yalnızca Güven'e dokun."
+                fun adim() = "Denetim Merkezi'ni aç\nEkran Yansıtma'yı seç\n${d().yayinAdi?.let { "“$it” adını seç" } ?: "Araç ekranını seç"}"
                 if (!d().yansiyor && d().yansitma) rehber(adim())
                 val geldi = bekle(120_000) { if (d().rehber != null && d().rehber != adim()) rehber(adim()); d().yansiyor || !d().yansitma || d().rehber == null } && d().yansiyor
                 Kayitci.olay("yansit", "secildi" to secildi, "wifi" to wifi, "internet" to Internet.varMi(c), "adBilinen" to (d().yayinAdi != null), "geldi" to geldi, "ms" to SystemClock.elapsedRealtime() - t0)

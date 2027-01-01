@@ -21,7 +21,8 @@ adb root; sleep 3; adb wait-for-device
 adb shell wm size 1280x720; adb shell wm density 160; adb shell settings put system accelerometer_rotation 0
 adb shell settings put global policy_control immersive.full=* ; sleep 3
 adb install -r apk/*.apk
-adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 8; cek 1-kurulum
+adb shell am start -W -n $P/.AnaSayfa | tee -a $S; sleep 8; cek 1-izinler
+bak "ilk acilista izin listesi" "ekranda 'izin eksik'"
 bak "servis on planda calisiyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
 adb shell dumpsys deviceidle whitelist +$P
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
@@ -33,7 +34,7 @@ sleep 2
 adb shell am force-stop $P; sleep 1; adb shell input keyevent HOME; sleep 7
 bak "zorla kapatilinca ana ekran ve servis donuyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
 cek 2-anasayfa-gece-gunduz
-bak "ana sayfa gorunuyor" "ekranda 'CarPlay.i aç|Bağlanıyor|CarPlay.e geç'"
+bak "ana sayfa gorunuyor" "ekranda 'CarPlay' && ekranda 'Uygulamalar'"
 # Hata penceresi gizleme
 bak "hata pencereleri gizlendi" "[ \"\$(adb shell settings get global hide_error_dialogs | tr -d '\\r')\" = 1 ]"
 adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 3
@@ -43,18 +44,26 @@ bak "coken uygulama pencere acmiyor" "! adb shell dumpsys window windows | grep 
 adb shell svc wifi enable; sleep 5
 adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml; adb shell input keyevent HOME; sleep 8
 bak "kontakta wifi kapaniyor" "adb shell settings get global wifi_on | grep -q 0"
-adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 4; dokun Atla; sleep 2; cek 3-karne
-adb shell svc data disable; adb shell svc wifi disable; sleep 4; dokun "Güncelle"; sleep 30; cek 3b-internet
-bak "guncelle dugmesi internete kendisi baglaniyor" "! ekranda 'ulaşılamadı|denetlenemedi'"
+adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 4; cek 3-baglanti
+bak "eski kisayol baglanti bolumune aciliyor" "ekranda 'öncelik ver'"
+adb shell svc data disable; adb shell svc wifi disable; sleep 4; dokun "Güncelleme"; sleep 1; dokun "Güncelle"; sleep 32; cek 3b-guncelleme
+bak "guncelle dugmesi internete kendisi baglaniyor" "ekranda 'son sürümü kullanıyorsun|hazır'"
 bak "is bitince wifi kapaniyor" "adb shell settings get global wifi_on | grep -q 0"
 adb shell svc data enable
 # ZLink yayinini taklit et
-adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; adb shell input keyevent HOME; sleep 2; cek 4-baglandi; adb shell am start -n $P/.AnaEkran >/dev/null; sleep 2; bak 'ekran baglantiyi gosteriyor' "ekranda 'saniyede bağlandı'"
-adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 2; cek 5-koptu; bak 'ekran kopmayi gosteriyor' "ekranda '1 kez koptu'"
-adb shell am start -f 0x10008000 -n $P/.AnaEkran --es ornekKod 1 >/dev/null; sleep 3; cek 6-kod
+adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; adb shell input keyevent HOME; sleep 2; cek 4-baglandi; bak 'ekran baglantiyi gosteriyor' "ekranda 'CarPlay bağlı'"
+olc() { adb shell "log -p i -t z-link '$1'"; }
+olc "[AirPlay] Audio Latency Offset 44100, Sender 44100, Relative 0"; olc "[AirPlayReceiverSessionScreen] Late frame (244 ms, 1 total late frames): ab"
+sleep 70; adb shell am start -n $P/.AnaEkran >/dev/null; sleep 3; cek 4b-surus
+bak 'surus olcumu gorunuyor' "ekranda '1,0 sn' && ekranda '1 kez'"
+bak 'carplay acikken hafif kayit' "adb shell ps -A -o ARGS | grep logcat | grep -q 'am_crash:I'"
+bak 'carplay acikken gps kapali' "! adb shell dumpsys location | grep -A3 'gps provider' | grep -q $P"
+adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 2; adb shell input keyevent HOME; sleep 1; cek 5-koptu; bak 'ekran kopmayi gosteriyor' "ekranda 'bağlı değil'"
+adb shell svc wifi disable; sleep 14; oku; bak 'yolda kopan carplay kendisi yeniden deniyor' "grep -q yeniden_baglan $O/olay.txt"
+adb shell am start -f 0x10008000 -n $P/.AnaSayfa --es ornekKod 1 >/dev/null; sleep 3; cek 6-kod; dokun Vazgeç; sleep 1
 # Internetten CarPlay'e ve CarPlay'den internete tek dokunusla gecis
 adb shell svc wifi enable; sleep 9; adb shell input keyevent HOME; sleep 3; cek 5g-internette
-dokun "CarPlay'e geç"; sleep 7; cek 5h-gecis
+dokun "CarPlay"; sleep 7; cek 5h-gecis
 adb shell am broadcast -a com.zjinnova.zlink --es status ACTION_ZJ_PHONEFOUND --es phoneMode carplay_wireless >/dev/null; sleep 1
 adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; oku
 grep -E 'gecis_|bt_modul' $O/olay.txt | tee -a $S
@@ -62,12 +71,17 @@ bak "tek dokunusla carplaye gecis" "grep gecis_carplay $O/olay.txt | grep '\"den
 bak "gecis wifi kapatiyor" "adb shell settings get global wifi_on | grep -q 0"
 adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT >/dev/null; sleep 1
 adb shell svc wifi enable; sleep 8
-dokun Görünüm; sleep 3; cek 6a-gorunum
+sec() { adb shell input keyevent HOME; sleep 1; dokun Ayarlar; sleep 1; dokun "$1"; sleep 1; adb shell input keyevent HOME; sleep 2; cek "$2"; bak "ana ekran $1" "ekranda 'CarPlay' && ! adb logcat -d -b crash | grep -q $P"; }
+dokun Ayarlar; sleep 2; cek 6a-gorunum; dokun Telefonlar; sleep 3; cek 6a-telefonlar
 bak "esli telefon listesi" "ekranda 'Deneme iPhone'"
-dokun Ufuk; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6b-ufuk-gece
+dokun İzinler; sleep 1; cek 6a-izinler
+sec Kokpit 6b-kokpit-gece-wifi-uyarisi; sec Stop 6c-stop-gece
 adb shell svc wifi disable; sleep 2
-dokun Görünüm; sleep 2; dokun Far; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6c-far-gece
-dokun Görünüm; sleep 2; dokun Stüdyo; sleep 1
+sec Ufuk 6c-ufuk-gece; sec Stüdyo 6c-studyo-gece; sec Kokpit 6b-kokpit-gece; sec Çizgi 6c-cizgi-gece
+# Sistem cubugu yer kapladiginda tasma olmamali (aracta kullanilabilir yukseklik 662 olabilir)
+adb shell settings put global policy_control null; adb shell wm size 1280x662; sleep 3
+sec Kokpit 6k-kokpit-662; sec Stop 6k-stop-662; sec Çizgi 6k-cizgi-662
+adb shell wm size 1280x720; adb shell settings put global policy_control immersive.full=*; sleep 3; adb shell input keyevent HOME; sleep 1
 # Baglanti ekrani: yalnizca baglanirken, geri viteste ve aramada asla
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell setprop sys.reverse.exit 1
 yay() { adb shell am broadcast -a com.zjinnova.zlink --es status $1 --es phoneMode carplay_wireless >/dev/null; }
@@ -80,19 +94,23 @@ geri START; sleep 1.5; bak "geri viteste kalkiyor" "! perdevar"
 yay ACTION_ZJ_PHONEFOUND; sleep 1.5; bak "geri vitesteyken hic cikmiyor" "! perdevar"
 geri STOP; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; bak "geri vitesten sonra donuyor" "perdevar"
 yay PHONE_RING_ON; sleep 1; bak "arama gelince kalkiyor" "! perdevar"
-yay PHONE_RING_OFF; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; adb shell setprop sys.reverse.exit 0; sleep 1; bak "ikinci geri vites isaretiyle kalkiyor" "! perdevar"
+yay PHONE_CALL_ON; yay PHONE_RING_OFF; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; bak "arama cevaplaninca da cikmiyor" "! perdevar"
+yay PHONE_CALL_OFF; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; bak "arama bitince donuyor" "perdevar"; adb shell setprop sys.reverse.exit 0; sleep 1; bak "ikinci geri vites isaretiyle kalkiyor" "! perdevar"
 adb shell setprop sys.reverse.exit 1; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; yay CONNECTED; sleep 2; bak "carplay gelince kalkiyor" "! perdevar"
 yay DISCONNECT; oku; grep -E '"perde"|geri_vites' $O/olay.txt | tee -a $S
 adb shell "log -p i -t wm_set_resumed_activity '[0,$P/.AnaSayfa,deneme]'"; sleep 1
 # Radyo: acilir, kanal degisir, sayfadan cikinca calmaya devam eder
 adb shell input keyevent HOME; sleep 1; dokun Radyo; sleep 3; cek 7b-radyo
-bak "radyo sayfasi aciliyor" "ekranda 'Kanallarım'"
+bak "radyo sayfasi aciliyor" "ekranda 'TRT FM' && ekranda 'Listeden çıkar|Kanalı kaydet'"
 dokun "102.2"; sleep 2; cek 7c-radyo-kanal
 adb shell input keyevent HOME; sleep 3; cek 7d-radyo-arkada
 bak "sayfadan cikinca radyo suruyor" "ekranda '102.2' && ! adb logcat -d -s SahteModul | grep -q '40465,192,129'"
 dokun "Sonraki şarkı"; sleep 2; bak "ana ekran dugmesi kanal degistiriyor" "ekranda '88.8'"
-yay MAIN_AUDIO_START; sleep 1; bak "carplay muzigi baslayinca radyo birakiyor" "! ekranda '88.8'"
-yay MAIN_AUDIO_STOP
+yay PHONE_CALL_ON; yay PHONE_RING_ON; sleep 1; yay MAIN_AUDIO_START; sleep 1; yay PHONE_RING_OFF; yay MAIN_AUDIO_STOP; sleep 1; bak "aramada radyo susuyor" "! ekranda '88.8'"
+yay PHONE_CALL_OFF; yay MAIN_AUDIO_START; yay MAIN_AUDIO_STOP; sleep 5; cek 7d-aramadan-sonra; bak "arama bitince radyo kendisi donuyor" "ekranda '88.8'"
+yay MAIN_AUDIO_START; sleep 1; yay MAIN_AUDIO_STOP; sleep 4; bak "cok kisa kesintide radyo donuyor" "ekranda '88.8'"
+yay MAIN_AUDIO_START; sleep 5; bak "carplay muzigi baslayinca radyo birakiyor" "! ekranda '88.8'"
+yay MAIN_AUDIO_STOP; sleep 3; bak "carplay muzigi durunca radyo kendisi acilmiyor" "! ekranda '88.8'"
 # Geri viteste ses: ekran kisar, uygulama yariya kadar geri acar, sonra eski duzeye doner
 adb shell setprop debug.corolla.sessiz 1; geri START; sleep 5; oku; grep '"ses_geri"' $O/olay.txt | tail -4 | tee -a $S
 bak "geri viteste ses geri aciliyor" "adb logcat -d -s SahteModul | grep -q '16:515,0,0' && adb logcat -d -s SahteModul | grep -q '16:515,1,20'"
@@ -105,7 +123,8 @@ adb install -r apk/sahte/zlink.apk 2>&1 | tail -1 | tee -a $S
 adb shell input keyevent HOME; sleep 1; dokun "İnternet"; sleep 2; cek 7e-izin
 bak "ilk basista izin sayfasi" "ekranda 'bir kez izin ver'"
 adb shell appops set $P WRITE_SETTINGS allow; adb shell input keyevent HOME; sleep 1; softap
-dokun "İnternet"; sleep 2; dokun "İzin ver"; sleep 2; cek 7f-izin-tamam; dokun "Devam et"; sleep 12; oku; grep -E '"wifi_ac"|ag_kapat' $O/olay.txt | tail -3 | tee -a $S
+dokun "İnternet"; sleep 2; dokun "İzin ver"; sleep 2; cek 7f-izin-tamam; dokun "Devam et"; sleep 1; cek 7f-internet-araniyor; sleep 11; cek 7f-internet; oku; grep -E '"wifi_ac"|ag_kapat' $O/olay.txt | tail -3 | tee -a $S
+bak "internet sayfasi durumu gosteriyor" "ekranda 'İnternet açık|aranıyor'"
 bak "ag acikken internet penceresiz aciliyor" "adb shell settings get global wifi_on | grep -q 1 && grep '\"wifi_ac\"' $O/olay.txt | tail -1 | grep -q '\"yol\":\"ag_kapat\"'"
 # Yedek yol: ag kapatma izni yoksa pencere acilir ve anahtara uygulama dokunur
 adb shell appops set $P WRITE_SETTINGS ignore; adb shell input keyevent HOME; sleep 1; softap
@@ -113,14 +132,16 @@ dokun "İnternet"; sleep 18; oku; cek 7g-pencere; grep -E '"wifi_ac"|wifi_anahta
 bak "yedek yolda anahtara kendisi dokunuyor" "adb shell settings get global wifi_on | grep -q 1 && grep wifi_anahtari $O/olay.txt | tail -1 | grep -q '\"oldu\":true'"
 adb shell cmd wifi stop-softap >/dev/null 2>&1; adb shell appops set $P WRITE_SETTINGS allow
 # Yansitma: tek dokunusla ZLink yansitmaya gecer, yapilacak adim ekranda yazar
-adb shell svc wifi enable; sleep 6; adb shell input keyevent HOME; sleep 1; dokun Yansıt; sleep 14; cek 7h-yansit; oku; grep -E 'zlink_sec|"sayfa"' $O/olay.txt | tail -2 | cut -c1-500 | tee -a $S
+adb shell svc wifi enable; sleep 6; adb shell input keyevent HOME; sleep 1; dokun Yansıt; sleep 1; cek 7h-yansit-sayfasi; sleep 13; cek 7h-yansit; oku; grep -E 'zlink_sec|"sayfa"' $O/olay.txt | tail -2 | cut -c1-500 | tee -a $S
 bak "yansit tek dokunusla zlinki yansitmaya aliyor" "grep zlink_sec $O/olay.txt | tail -1 | grep -q '\"oldu\":true'"
 grep -o '"adBilinen":[a-z]*' $O/olay.txt | tail -1 | tee -a $S
 bak "iphone adimi ekranda yaziyor" "adb shell dumpsys window windows | grep -q CorollaRehber"
 adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode airplay_wireless >/dev/null; sleep 1.5
 bak "goruntu gelince yazi kalkiyor" "! adb shell dumpsys window windows | grep -q CorollaRehber"
-yay DISCONNECT; adb shell am broadcast -a com.zjinnova.zlink --es status MAIN_PAGE_SHOW --es phoneMode mirror >/dev/null
-adb shell input keyevent HOME; sleep 2; dokun "CarPlay'e geç" || dokun "CarPlay'i aç"; sleep 9; oku; grep zlink_sec $O/olay.txt | tail -1 | tee -a $S
+adb shell am broadcast -a com.zjinnova.zlink --es status DISCONNECT --es phoneMode airplay_wireless >/dev/null; sleep 20; cek 7i-yansitmadan-donus; oku; grep -E 'yansitmadan_donus|"yansiyor"' $O/olay.txt | tail -3 | tee -a $S
+bak "yansitma bitince carplaye kendisi donuyor" "grep -q yansitmadan_donus $O/olay.txt && grep zlink_sec $O/olay.txt | tail -1 | grep '\"yansitma\":false' | grep -q '\"oldu\":true'"
+adb shell am broadcast -a com.zjinnova.zlink --es status MAIN_PAGE_SHOW --es phoneMode mirror >/dev/null
+adb shell input keyevent HOME; sleep 2; dokun "CarPlay"; sleep 9; oku; grep zlink_sec $O/olay.txt | tail -1 | tee -a $S
 bak "yansitmadan carplaye tek dokunusla donus" "grep zlink_sec $O/olay.txt | tail -1 | grep '\"yansitma\":false' | grep -q '\"oldu\":true'"
 adb uninstall com.zjinnova.zlink >/dev/null; adb shell svc wifi disable; adb shell svc data enable
 adb shell am force-stop $P; sleep 1; adb shell input keyevent HOME; sleep 6
@@ -129,8 +150,7 @@ adb shell input keyevent HOME; adb shell am broadcast -a com.zjinnova.zlink --es
 bak "yanlis kip uyarisi" "ekranda 'yansıtma kipinde'"
 dokun Uygulamalar; sleep 4; cek 5c-uygulamalar
 adb shell input keyevent HOME; sleep 1; adb shell su 0 date 010110002027.00; sleep 3; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode carplay_wireless >/dev/null; sleep 2; cek 5e-gunduz
-dokun Görünüm; sleep 2; dokun Ufuk; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6d-ufuk-gunduz
-dokun Görünüm; sleep 2; dokun Far; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6e-far-gunduz
+sec Kokpit 6d-kokpit-gunduz; sec Stop 6e-stop-gunduz; sec Far 6e-far-gunduz; sec Çizgi 6e-cizgi-gunduz; dokun Ayarlar; sleep 1; dokun Bağlantı; sleep 1; cek 6f-baglanti-gunduz; adb shell input keyevent HOME
 # Kontak kapanisini taklit et: surec oldurulur, acilis yayini gelir
 adb shell am kill $P; adb shell input keyevent HOME; sleep 2; adb shell "kill -9 \$(pidof $P)"; sleep 2
 adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -p $P >/dev/null; sleep 8
@@ -160,11 +180,11 @@ if [ -f araclar/eski-surum.txt ]; then
   dokun Update || dokun Install; sleep 15; cek 9-yuklendi
   Y=$(adb shell dumpsys package $P | grep -m1 versionName); echo "$E -> $Y" | tee -a $S
   bak "imzali surum kendini guncelliyor" "[ \"$E\" != \"$Y\" ]"
-  adb shell am start -W -n $P/.AnaEkran >/dev/null; sleep 5
+  adb shell am start -W -n $P/.AnaSayfa >/dev/null; sleep 5; cek 9b-guncel
   bak "guncel imzali surum calisiyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
   bak "imzali surumde cokme yok" "! adb logcat -d -b crash | grep -q $P"
   # Gercek GitHub kodu alinabiliyor mu (kod goruntuye ve kayda yazilmaz)
-  for i in 1 2 3 4 5; do dokun Atla; sleep 1; done; dokun "GitHub'a bağlan"; sleep 8
+  adb shell am start -n $P/.AnaEkran >/dev/null; sleep 2; dokun Güncelleme; sleep 1; dokun "GitHub'a bağlan"; sleep 8
   bak 'github kodu aliniyor' "ekranda '[A-Z0-9]{4}-[A-Z0-9]{4}'"
 fi
 rm -f $O/u.xml

@@ -11,24 +11,30 @@ class SistemKaydi(
     private val gecmisCarplay: (Boolean, Long) -> Unit,
     private val cokme: (String) -> Unit,
     private val geri: (Boolean) -> Unit,
+    private val olcum: (String) -> Unit,
 ) {
     private val basladi = System.currentTimeMillis()
     private var is_: Thread? = null
     @Volatile private var surec: Process? = null
     @Volatile private var dur = false
+    @Volatile private var hafif = false
 
     fun basla() {
         if (is_?.isAlive == true || !izinVar(c)) return
         dur = false
-        is_ = Thread({ while (!dur) { runCatching { oku() }; runCatching { Thread.sleep(5000) } } }, "sistem-kaydi").apply { isDaemon = true; start() }
+        is_ = Thread({ while (!dur) { val h = hafif; runCatching { oku(h) }; runCatching { Thread.sleep(if (h != hafif) 200 else 5000) } } }, "sistem-kaydi").apply { isDaemon = true; start() }
         Kayitci.olay("sistem_kaydi_acik")
     }
 
-    private fun oku() {
+    /** CarPlay acikken yalnizca gereken birkac etiket okunur; suzmeyi logcat'in kendisi yapar. */
+    fun hafiflet(v: Boolean) { if (hafif == v) return; hafif = v; surec?.destroy() }
+
+    private fun oku(hafif: Boolean) {
         val ayar = c.getSharedPreferences("sistem", Context.MODE_PRIVATE)
         val son = ayar.getString("son", null)
         val komut = mutableListOf("logcat", "-v", "threadtime", "-b", "main,system,crash,events")
         if (son != null) { komut += "-T"; komut += son }
+        if (hafif) komut += listOf("wm_set_resumed_activity:I", "am_crash:I", "z-link:V", "zj:V", "AndroidRuntime:E", "*:S")
         val p = ProcessBuilder(komut).redirectErrorStream(true).start().also { surec = it }
         val tampon = ArrayList<String>()
         var sonYazma = System.currentTimeMillis()
@@ -45,6 +51,7 @@ class SistemKaydi(
                 // iPhone'un Ekran Yansitma listesinde gorecegi ad ve en son baglanan telefon; ikisi de yalnizca cihazda kalir.
                 if ("advertiser name" in s) s.substringAfter("advertiser name").trimStart(' ', ':').trim().take(40).takeIf { it.isNotEmpty() }?.let { ad -> Gecis.yayinAdi(c, ad) }
                 if ("send_hfp_connect_status" in s) baglanan.find(s)?.let { Gecis.telefonBaglandi(c, it.groupValues[1]) }
+                if ("z-link" in s && yeni(s, simdi)) olcum(s)
                 if ("am_crash" in s && yeni(s, simdi)) coken.find(s)?.let { cokme(it.groupValues[1]) }
                 // Servis baslamadan onceki CarPlay durumunu gecmisten tamamla.
                 if ("AppEventsBroadcastSender" in s && "phoneMode=" in s) an(s)?.takeIf { it < basladi }?.let { t ->

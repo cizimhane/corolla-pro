@@ -3,6 +3,7 @@ package com.corollapro.tani
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -19,16 +20,23 @@ object Ses {
     private var u: Any? = null
     private var is_: Job? = null
     private var onceki = -1
+    private val gecmis = ArrayDeque<Pair<Long, Hal>>()
 
     private val dinleyici by lazy { Handler(Looper.getMainLooper()) { m ->
         if (m.what == MESAJ) {
             val y = coz(m.arg1, m.arg2, hal.enCok)
-            if (y != hal) { hal = y; if (Durum.akis.value.geriVites) Kayitci.olay("ses", "duzey" to y.duzey, "sessiz" to y.sessiz, "enCok" to y.enCok) }
+            if (y != hal || gecmis.isEmpty()) { hal = y; synchronized(gecmis) { gecmis.addLast(SystemClock.elapsedRealtime() to y); while (gecmis.size > 20) gecmis.removeFirst() }; if (Durum.akis.value.geriVites) Kayitci.olay("ses", "duzey" to y.duzey, "sessiz" to y.sessiz, "enCok" to y.enCok) }
         }
         true
     } }
 
     fun coz(a: Int, b: Int, enCok: Int) = Hal(a and 0xFF, (b and 0xFF).takeIf { it > 0 } ?: enCok, a < 0)
+
+    /**
+     * Ekran sesi, geri vites haberi bize gelmeden kisabilir. Bu yuzden vitesten hemen onceki degil,
+     * ondan en az 0,7 saniye once gecerli olan duzey esas alinir. Surucu sesi kapatmissa -1 doner.
+     */
+    fun oncekiDuzey(l: List<Pair<Long, Hal>>, simdi: Long): Int = (l.lastOrNull { it.first <= simdi - 700 } ?: l.firstOrNull())?.second?.let { if (it.sessiz) -1 else it.duzey } ?: -1
 
     /** Park sensoru duyulsun diye geri viteste ses en cok yariya kadar cikar. */
     fun geriHedefi(onceki: Int, enCok: Int) = onceki.coerceAtMost(enCok / 2)
@@ -76,13 +84,13 @@ object Ses {
         // Vites art arda degisirse kisik duzey "onceki" sanilmasin.
         val surer = is_?.isActive == true
         is_?.cancel()
-        if (geride && !surer) onceki = if (hal.sessiz) -1 else hal.duzey
+        if (geride && !surer) onceki = synchronized(gecmis) { oncekiDuzey(gecmis.toList(), SystemClock.elapsedRealtime()) }
         if (!acik(c) || onceki < 1) { if (geride) Kayitci.olay("ses_geri", "atlandi" to true, "duzey" to hal.duzey, "sessiz" to hal.sessiz); return }
         is_ = k.launch {
             if (geride) {
                 val hedef = geriHedefi(onceki, hal.enCok)
                 // Ekran sesi geri vitesten biraz sonra kisabildigi icin ilk uc saniye izlenir.
-                for (ms in listOf(250L, 500L, 900L, 1500L)) {
+                for (ms in listOf(150L, 350L, 600L, 1000L, 1500L)) {
                     delay(ms); sor(); delay(120)
                     if (Durum.akis.value.arama) return@launch
                     val kisik = hal.sessiz || hal.duzey < hedef

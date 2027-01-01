@@ -13,7 +13,7 @@ class Gonderici(private val c: Context, private val git: GitHub) {
 
     /** Tek dokunusla gonderim: gerekirse Wi-Fi'i acar, is bitince CarPlay icin yeniden kapatir. */
     suspend fun wifiIleGonder() {
-        val oldu = Internet.ile(c) {
+        val oldu = Internet.ile(c, don = true) {
             gonder(true)
             delay(2000)
             for (i in 1..180) { if (!mesgul.get()) break; delay(1000) }

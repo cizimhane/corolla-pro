@@ -28,7 +28,8 @@ object Durum {
         val gmsBozuk: Boolean = false,
         val yansitma: Boolean = false,
         val geriVites: Boolean = false,
-        val arama: Boolean = false,
+        val zil: Boolean = false,
+        val konusma: Boolean = false,
         val zlinkSes: Boolean = false,
         val yansiyor: Boolean = false,
         val rehber: String? = null,
@@ -40,7 +41,13 @@ object Durum {
         val telefonSurum: Int = 0,
         val sayacKapali: Int = 0,
         val sayacAcik: Int = 0,
-    )
+        val yeniSurum: Surum? = null,
+        val sonSurus: SurusOzeti? = null,
+    ) {
+        /** Zil cevaplaninca susar ama konusma surer; ikisi ayri izlenir. */
+        val arama get() = zil || konusma
+        val bagli get() = kontaklar.lastOrNull()?.bagli == true
+    }
 
     val akis = MutableStateFlow(Ekran())
     private var defter = KontakDefteri()
@@ -50,7 +57,7 @@ object Durum {
     @Synchronized
     fun yukle(c: Context) {
         defter = KontakDefteri.oku(ayar(c).getString("kontaklar", null))
-        akis.value = akis.value.copy(sonGonderim = ayar(c).getLong("sonGonderim", 0), zlinkKip = ayar(c).getString("kip", null))
+        akis.value = akis.value.copy(sonGonderim = ayar(c).getLong("sonGonderim", 0), zlinkKip = ayar(c).getString("kip", null), sonSurus = SurusOzeti.oku(ayar(c).getString("surus", null)))
         Kayitci.kontakNo = defter.simdiki?.no ?: "-"
         yayinla(c, false)
     }
@@ -106,6 +113,11 @@ object Durum {
         if (akis.value.zlinkKip == k) return
         ayar(c).edit().putString("kip", k).apply()
         ekran { copy(zlinkKip = k) }
+    }
+
+    fun surus(c: Context, o: SurusOzeti) {
+        ayar(c).edit().putString("surus", o.yaz()).apply()
+        ekran { copy(sonSurus = o) }
     }
 
     fun gonderildi(c: Context) {

@@ -1,6 +1,5 @@
 package com.corollapro.tani
 
-import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -16,9 +15,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.location.GnssStatus
-import android.location.LocationListener
-import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -26,13 +22,12 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.BatteryManager
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -57,9 +52,15 @@ class KayitServisi : Service() {
                 }
             },
             { geriDegisti(it, "kayit") },
+            { sayac.satir(it, SystemClock.elapsedRealtime()) },
         )
     }
     private val cokmeler = CokmeSayaci()
+    private val sayac = SurusSayaci()
+    private var kopmaIsi: Job? = null
+    private var yansitmaIsi: Job? = null
+    private var yenidenNo = ""
+    private var yenidenSayi = 0
     private val perde by lazy { Perde(this) }
     private val geri = GeriVites { geriDegisti(it, "denetleyici") }
 
@@ -68,6 +69,55 @@ class KayitServisi : Service() {
         Kayitci.olay("geri_vites", "geride" to geride, "kaynak" to kaynak)
         Durum.ekran { copy(geriVites = geride) }
         Ses.geriVites(this, kapsam, geride)
+        if (!geride) Radyo.geriBitti()
+    }
+
+    /** Arama durumu degisince radyo haberdar edilir. */
+    private fun arama(f: Durum.Ekran.() -> Durum.Ekran) {
+        val once = Durum.akis.value.arama
+        Durum.ekran(f)
+        val simdi = Durum.akis.value.arama
+        if (once == simdi) return
+        Kayitci.olay("arama", "var" to simdi)
+        if (simdi) Radyo.aramaBasladi() else Radyo.aramaBitti()
+    }
+
+    /** CarPlay baglaninca arka plan isi azalir, kopunca olcum yazilir ve gerekirse yeniden baglanilir. */
+    private fun carplayDegisti(bagli: Boolean) {
+        sistem.hafiflet(bagli && Oncelik.acik(this))
+        kopmaIsi?.cancel()
+        if (bagli) { sayac.basla(SystemClock.elapsedRealtime()); return }
+        kopmaIsi = kapsam.launch {
+            val kopus = SystemClock.elapsedRealtime()
+            delay(4_000)
+            sayac.bitir(kopus)?.takeIf { it.dakika >= 1 }?.let { o ->
+                Durum.surus(this@KayitServisi, o)
+                Kayitci.olay("surus", "dakika" to o.dakika, "sesMs" to o.sesMs, "gecKare" to o.gecKare, "enGecMs" to o.enGecMs, "agOrtMs" to o.agOrtMs, "agEnCokMs" to o.agEnCokMs, "takilma" to o.takilma)
+            }
+            delay(8_000)
+            val no = Kayitci.kontakNo
+            if (no != yenidenNo) { yenidenNo = no; yenidenSayi = 0 }
+            if (!Karar.yenidenBaglan(Durum.akis.value, yenidenSayi)) return@launch
+            yenidenSayi++
+            Kayitci.olay("yeniden_baglan", "sayi" to yenidenSayi)
+            Gecis.baslat(this@KayitServisi, kapsam, Yon.CARPLAY, true)
+        }
+    }
+
+    /** iPhone yansitmayi birakinca CarPlay'e kendiliginden donulur; kisa kesintide beklenir. */
+    private fun yansitmaDegisti(var_: Boolean) {
+        val once = Durum.akis.value.yansiyor
+        Durum.ekran { copy(yansiyor = var_) }
+        if (once == var_) return
+        Kayitci.olay("yansiyor", "var" to var_)
+        yansitmaIsi?.cancel()
+        if (!var_) yansitmaIsi = kapsam.launch {
+            delay(6_000)
+            if (!Karar.yansitmadanDon(Durum.akis.value, onPlan == packageName)) return@launch
+            Kayitci.olay("yansitmadan_donus")
+            if (!Durum.akis.value.zlinkOnde) Bekci.ac(this@KayitServisi, ZLINK)
+            Gecis.baslat(this@KayitServisi, kapsam, Yon.CARPLAY, false)
+        }
     }
     private val gonderici by lazy { Gonderici(this, (application as TaniUygulamasi).gitHub) }
     private var kuruldu = false
@@ -95,7 +145,7 @@ class KayitServisi : Service() {
     private fun bildirim(): Notification {
         val y = getSystemService(NotificationManager::class.java)
         y.createNotificationChannel(NotificationChannel("kayit", "Kayıt", NotificationManager.IMPORTANCE_LOW))
-        val p = PendingIntent.getActivity(this, 0, Intent(this, AnaEkran::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val p = PendingIntent.getActivity(this, 0, Intent(this, AnaSayfa::class.java).putExtra(AnaSayfa.BOLUM, Bolum.BAGLANTI.name), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, "kayit").setSmallIcon(R.drawable.ic_bildirim)
             .setContentTitle("Corolla Pro").setContentText("Kontak kaydı açık").setContentIntent(p).setOngoing(true).build()
     }
@@ -122,12 +172,29 @@ class KayitServisi : Service() {
         kapsam.launch { nabizDongusu() }
         kapsam.launch { onPlanDongusu() }
         kapsam.launch { olcumDongusu() }
-        kapsam.launch(Dispatchers.IO) { while (isActive) { delay(45_000); gonderici.gonder(false) } }
-        gpsOlc()
+        kapsam.launch(Dispatchers.IO) {
+            var sonDenetim = 0L
+            while (isActive) {
+                delay(45_000)
+                if (Durum.akis.value.run { bagli || gecis != null }) continue
+                gonderici.gonder(false)
+                // Yeni surum varsa ana ekranda haber verilir; kurmak icin yine dokunmak gerekir.
+                if (Durum.akis.value.internet && (sonDenetim == 0L || SystemClock.elapsedRealtime() - sonDenetim > 6 * 3_600_000L)) {
+                    runCatching { Guncelleme.denetle() }.onSuccess { s -> sonDenetim = SystemClock.elapsedRealtime(); Durum.ekran { copy(yeniSurum = s) } }
+                }
+            }
+        }
     }
 
+    /** Yeni kontagi kim once gorurse gorsun hazirlik bir kez ve eksiksiz yapilir. */
+    private fun nabiz() { if (Durum.nabiz(this) != null) Bekci.kontakBasi(this) }
+
     private suspend fun nabizDongusu() {
-        while (true) { delay(10_000); if (Durum.nabiz(this) != null) { Bekci.kontakBasi(this); gpsOlc() } }
+        while (true) { delay(if (Oncelik.simdi(this)) 30_000 else 10_000); nabiz()
+            sistem.hafiflet(Oncelik.simdi(this))
+            // Kontak kapaninca surec aniden oldurulur; olcum bu yuzden surus boyunca da saklanir.
+            if (Durum.akis.value.bagli) sayac.ozet(SystemClock.elapsedRealtime())?.takeIf { it.dakika >= 1 }?.let { Durum.surus(this, it) }
+        }
     }
 
     // --- Ag ---
@@ -190,20 +257,27 @@ class KayitServisi : Service() {
             i.getStringExtra("phoneMode")?.takeIf { it.isNotBlank() }?.let { Durum.kip(this, it) }
             when (i.getStringExtra("status")) {
                 "MAIN_AUDIO_START" -> { Durum.ekran { copy(zlinkSes = true) }; Radyo.baskaSes() }
-                "MAIN_AUDIO_STOP" -> Durum.ekran { copy(zlinkSes = false) }
-                "PHONE_CALL_ON", "PHONE_RING_ON" -> Durum.ekran { copy(arama = true) }
-                "PHONE_CALL_OFF", "PHONE_RING_OFF", "DISCONNECT" -> Durum.ekran { copy(arama = false, zlinkSes = if (i.getStringExtra("status") == "DISCONNECT") false else zlinkSes) }
+                "MAIN_AUDIO_STOP" -> { Durum.ekran { copy(zlinkSes = false) }; Radyo.baskaSesBitti() }
+                "PHONE_CALL_ON" -> arama { copy(konusma = true) }
+                "PHONE_CALL_OFF" -> arama { copy(konusma = false, zil = false) }
+                "PHONE_RING_ON" -> arama { copy(zil = true) }
+                "PHONE_RING_OFF" -> arama { copy(zil = false) }
+                "DISCONNECT" -> arama { copy(konusma = false, zil = false, zlinkSes = false) }
             }
             if ("ACTION_ZJ_PHONEFOUND" in d) Durum.ekran { copy(telefonBulunduMs = SystemClock.elapsedRealtime()) }
             val yansitma = Karar.kipYanlis(Durum.akis.value.zlinkKip)
             KontakDefteri.zlinkDurumu(d)?.let { b ->
                 // Yansitma baglantisi CarPlay sayilmaz.
-                if (yansitma && b) Durum.ekran { copy(yansiyor = true) }
-                else { Durum.ekran { copy(yansiyor = false) }; Durum.degistir(this) { carplay(b, it, "yayin") } }
+                if (yansitma && b) yansitmaDegisti(true)
+                else {
+                    val once = Durum.akis.value.bagli
+                    yansitmaDegisti(false); Durum.degistir(this) { carplay(b, it, "yayin") }
+                    if (once != b) carplayDegisti(b)
+                }
             }
         }
         dinle(Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_SHUTDOWN, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED) {
-            Kayitci.olay("guc", "eylem" to it.action); Durum.nabiz(this)
+            Kayitci.olay("guc", "eylem" to it.action); nabiz()
         }
         dinle(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED) { Kayitci.olay("saat_degisti", "eylem" to it.action) }
         dinle("android.intent.action.ACC_ON", "android.intent.action.ACC_OFF", "com.ts.main.ACC_ON", "com.ts.main.ACC_OFF", "com.unisoc.intent.action.ACC_ON", "com.unisoc.intent.action.ACC_OFF") {
@@ -253,7 +327,8 @@ class KayitServisi : Service() {
         val y = getSystemService(UsageStatsManager::class.java)
         var son = System.currentTimeMillis() - SystemClock.elapsedRealtime().coerceAtMost(120_000)
         while (true) {
-            if (Izinler.kullanim(this)) runCatching {
+            val izin = Izinler.kullanim(this)
+            if (izin) runCatching {
                 val simdi = System.currentTimeMillis()
                 val o = y.queryEvents(son, simdi)
                 val e = UsageEvents.Event()
@@ -266,13 +341,15 @@ class KayitServisi : Service() {
                 }
                 son = simdi
             }
-            delay(3_000)
+            // Izin yoksa ayni bilgi sistem kaydindan gelir; bosuna sorulmaz.
+            delay(if (!izin) 60_000 else if (Oncelik.simdi(this)) 10_000 else 3_000)
         }
     }
 
     // --- Olcumler ---
     private suspend fun olcumDongusu() {
         while (true) {
+            if (Oncelik.simdi(this)) { delay(60_000); continue }
             val m = ActivityManager.MemoryInfo().also { getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
             val p = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             Kayitci.olay(
@@ -281,36 +358,6 @@ class KayitServisi : Service() {
                 "gerilimMv" to p?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1), "pilIsi" to p?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1),
             )
             delay(60_000)
-        }
-    }
-
-    /** Kontagin ilk uc dakikasinda yalnizca uydu sayisi ve dogruluk olculur; konum kaydedilmez. */
-    @SuppressLint("MissingPermission")
-    private fun gpsOlc() {
-        if (!Izinler.konum(this)) return
-        val y = getSystemService(LocationManager::class.java)
-        val el = Handler(Looper.getMainLooper())
-        el.post {
-            runCatching {
-                if (LocationManager.GPS_PROVIDER !in y.allProviders) return@post
-                var sonYazma = 0L
-                var ilk = false
-                val bas = SystemClock.elapsedRealtime()
-                val uydu = object : GnssStatus.Callback() {
-                    override fun onSatelliteStatusChanged(s: GnssStatus) {
-                        val t = SystemClock.elapsedRealtime()
-                        if (t - sonYazma < 15_000) return
-                        sonYazma = t
-                        Kayitci.olay("gps", "gorunen" to s.satelliteCount, "kullanilan" to (0 until s.satelliteCount).count { s.usedInFix(it) })
-                    }
-                }
-                val konum = LocationListener { k ->
-                    if (!ilk) { ilk = true; Kayitci.olay("gps_kilit", "sn" to (SystemClock.elapsedRealtime() - bas) / 1000, "dogrulukM" to k.accuracy.toInt()) }
-                }
-                y.registerGnssStatusCallback(uydu, el)
-                y.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5_000L, 0f, konum, Looper.getMainLooper())
-                el.postDelayed({ y.unregisterGnssStatusCallback(uydu); y.removeUpdates(konum); if (!ilk) Kayitci.olay("gps_kilit_yok") }, 180_000)
-            }
         }
     }
 
