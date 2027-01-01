@@ -5,6 +5,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
+import com.corollapro.tani.RadyoKural.DINLENEN
+import com.corollapro.tani.RadyoKural.DURUM
+import com.corollapro.tani.RadyoKural.KANAL
+import com.corollapro.tani.RadyoKural.KAYNAK
+import com.corollapro.tani.RadyoKural.KAYNAK_ON
+import com.corollapro.tani.RadyoKural.ODAK
+import com.corollapro.tani.RadyoKural.RDS
+import com.corollapro.tani.RadyoKural.RDS_METIN
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,19 +62,10 @@ object Radyo {
 
     /** Komutlar denetleyiciyi bogmamak icin aralikla gider. 1025,0 kayitli kanallari sildigi icin hic yollanmaz. */
     private fun yaz(vararg s: Int) {
-        if (!izinli(s)) return
+        if (!RadyoKural.izinli(s)) return
         val simdi = SystemClock.uptimeMillis()
         siradaki = maxOf(simdi, siradaki + 60)
         is_.postAtTime({ u?.let { o -> runCatching { o.javaClass.getMethod("write", *Array(s.size) { Int::class.javaPrimitiveType }).invoke(o, *s.toTypedArray()) } } }, siradaki)
-    }
-
-    /** Yalnizca radyonun bilinen komutlari: 516 ekran parlakligini, 1025,0 kayitli kanallari bozar. */
-    fun izinli(s: IntArray) = when (s.getOrNull(0)) {
-        KAYNAK_ON, KAYNAK -> true
-        DURUM -> s.getOrNull(1) in listOf(1, 255)
-        KANAL -> s.size == 3 && s[1] == 255 && s[2] in 8750..10800
-        RDS, ODAK -> s.getOrNull(1) == 255
-        else -> false
     }
 
     /** Sayfa acildiginda durumu sorar, sesi degistirmez. */
@@ -92,18 +91,15 @@ object Radyo {
     fun baskaSes() { istendi = false; if (hal.value.acik) hal.value = hal.value.copy(acik = false) }
 
     fun git(c: Context, f: Int) { if (!hal.value.acik) ac(c); val k = f.coerceIn(8750, 10800); yaz(KANAL, 255, k); frekans(k) }
-    fun adim(c: Context, yon: Int) { val f = hal.value.frekans; if (f > 0) git(c, sonraki(f, yon)) }
+    fun adim(c: Context, yon: Int) { val f = hal.value.frekans; if (f > 0) git(c, RadyoKural.sonraki(f, yon)) }
     fun ara(c: Context, yukari: Boolean) { if (!hal.value.acik) ac(c); hal.value = hal.value.copy(araniyor = true); yaz(DURUM, 1, if (yukari) 0 else 1); is_.postDelayed({ hal.value = hal.value.copy(araniyor = false) }, 6_000) }
 
     /** Kayitli kanallar arasinda siradakine gecer; liste bossa frekans arar. */
     fun kanalDegis(c: Context, yukari: Boolean) {
         val l = hal.value.kayitli
         if (l.isEmpty()) return ara(c, yukari)
-        git(c, komsu(l, hal.value.frekans, yukari).frekans)
+        git(c, RadyoKural.komsu(l, hal.value.frekans, yukari).frekans)
     }
-
-    fun komsu(l: List<Istasyon>, f: Int, yukari: Boolean): Istasyon = if (yukari) l.firstOrNull { it.frekans > f } ?: l.first() else l.lastOrNull { it.frekans < f } ?: l.last()
-    fun sonraki(f: Int, yon: Int): Int = (Math.round(f / 10.0).toInt() * 10 + yon * 10).let { if (it > 10800) 8750 else if (it < 8750) 10800 else it }
 
     fun kaydetVeyaSil(c: Context) {
         val h = hal.value
@@ -166,15 +162,30 @@ object Radyo {
 
     /** Ses baska yerde kullaniliyorsa radyo araya girmez. */
     private fun mesgul() = Durum.akis.value.run { arama || geriVites || zlinkSes }
+}
+
+/** Radyonun cihazdan bagimsiz kurallari. */
+object RadyoKural {
+    /** Yalnizca radyonun bilinen komutlari: 516 ekran parlakligini, 1025,0 kayitli kanallari bozar. */
+    fun izinli(s: IntArray) = when (s.getOrNull(0)) {
+        KAYNAK_ON, KAYNAK -> true
+        DURUM -> s.getOrNull(1) in listOf(1, 255)
+        KANAL -> s.size == 3 && s[1] == 255 && s[2] in 8750..10800
+        RDS, ODAK -> s.getOrNull(1) == 255
+        else -> false
+    }
+
+    fun komsu(l: List<Istasyon>, f: Int, yukari: Boolean): Istasyon = if (yukari) l.firstOrNull { it.frekans > f } ?: l.first() else l.lastOrNull { it.frekans < f } ?: l.last()
+    fun sonraki(f: Int, yon: Int): Int = (Math.round(f / 10.0).toInt() * 10 + yon * 10).let { if (it > 10800) 8750 else if (it < 8750) 10800 else it }
 
     fun yaziyla(f: Int): String = if (f == 0) "--" else "${f / 100}.${(f % 100) / 10}"
 
-    private const val DURUM = 1025
-    private const val KANAL = 1026
-    private const val RDS = 1028
-    private const val RDS_METIN = 1029
-    private const val ODAK = 769
-    private const val KAYNAK = 40448
-    private const val KAYNAK_ON = 40465
-    private val DINLENEN = listOf(ODAK, DURUM, KANAL, RDS, RDS_METIN, KAYNAK)
+    const val DURUM = 1025
+    const val KANAL = 1026
+    const val RDS = 1028
+    const val RDS_METIN = 1029
+    const val ODAK = 769
+    const val KAYNAK = 40448
+    const val KAYNAK_ON = 40465
+    val DINLENEN = listOf(ODAK, DURUM, KANAL, RDS, RDS_METIN, KAYNAK)
 }

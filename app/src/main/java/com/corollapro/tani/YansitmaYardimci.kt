@@ -18,7 +18,12 @@ import org.json.JSONObject
 /** ZLink ekraninda yapilan bir dokunusun izi. */
 data class Dokunus(val ms: Long, val kimlik: String, val ad: String, val x: Int, val y: Int) {
     fun json(): JSONObject = JSONObject().put("k", kimlik).put("a", ad).put("x", x).put("y", y)
-    companion object { fun oku(j: JSONObject) = Dokunus(0, j.optString("k"), j.optString("a"), j.getInt("x"), j.getInt("y")) }
+    companion object {
+        fun oku(j: JSONObject) = Dokunus(0, j.optString("k"), j.optString("a"), j.getInt("x"), j.getInt("y"))
+
+        /** Secimden onceki sekiz saniyenin son uc dokunusu. */
+        fun secimYolu(l: List<Dokunus>, simdi: Long) = l.filter { simdi - it.ms in 0..8_000 }.takeLast(3)
+    }
 }
 
 /**
@@ -84,13 +89,10 @@ class YansitmaYardimci : AccessibilityService() {
         fun secildi(c: Context, kip: String, simdi: Long = SystemClock.elapsedRealtime()) {
             val o = ornek ?: return
             if (oynuyor) return
-            val l = synchronized(o.son) { secimYolu(o.son.toList(), simdi) }
+            val l = synchronized(o.son) { Dokunus.secimYolu(o.son.toList(), simdi) }
             Kayitci.olay("yansitma_ogren", "kip" to kip, "adim" to l.size)
             if (l.isNotEmpty()) p(c).edit().putString(kip, JSONArray(l.map { it.json() }).toString()).apply() else o.sayfaYaz()
         }
-
-        /** Secimden onceki sekiz saniyenin son uc dokunusu. */
-        fun secimYolu(l: List<Dokunus>, simdi: Long) = l.filter { simdi - it.ms in 0..8_000 }.takeLast(3)
 
         suspend fun oynat(c: Context, kip: String, oldu: () -> Boolean): Boolean {
             val o = ornek ?: return false

@@ -396,7 +396,7 @@ private fun RowScope.Kisayollar(d: Durum.Ekran, r: Renk, i: Islem, m: Modifier) 
     Kisayol(R.drawable.ic_internet, "İnternet", r, m, d.internet || d.gecis == Yon.INTERNET, i.internet)
     Kisayol(R.drawable.ic_yansit, "Yansıt", r, m) { i.yansit(false) }
     val radyo by Radyo.hal.collectAsState()
-    Kisayol(R.drawable.ic_radyo, if (radyo.acik && radyo.frekans > 0) Radyo.yaziyla(radyo.frekans) else "Radyo", r, m, radyo.acik, i.radyo)
+    Kisayol(R.drawable.ic_radyo, if (radyo.acik && radyo.frekans > 0) RadyoKural.yaziyla(radyo.frekans) else "Radyo", r, m, radyo.acik, i.radyo)
     Kisayol(R.drawable.ic_arama, "Telefon", r, m, tikla = i.bluetooth)
 }
 
@@ -474,7 +474,7 @@ private fun RadyoSayfasi(r: Renk, i: Islem) {
         Column(Modifier.weight(1.1f).fillMaxHeight()) {
             Metin(if (!h.var_) "Radyo bu ekranda açılamadı" else if (h.araniyor) "Aranıyor" else if (h.acik) "FM" else "Radyo kapalı", 24, r.ikincil)
             Row(verticalAlignment = Alignment.Bottom) {
-                Metin(Radyo.yaziyla(h.frekans), 128, r.yazi, FontWeight.Light, satir = 1)
+                Metin(RadyoKural.yaziyla(h.frekans), 128, r.yazi, FontWeight.Light, satir = 1)
                 Metin("MHz", 26, r.ikincil, m = Modifier.padding(start = 12.dp, bottom = 34.dp))
             }
             Metin(h.ad ?: " ", 34, r.yazi, FontWeight.SemiBold, satir = 1)
@@ -503,7 +503,7 @@ private fun RadyoSayfasi(r: Renk, i: Islem) {
                 items(h.kayitli, key = { it.frekans }) { k ->
                     val s = k.frekans == h.frekans && h.acik
                     Column(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(20.dp)).background(if (s) r.ana else r.hap).clickable(role = Role.Button) { i.radyoSayfa { Radyo.git(it, k.frekans) } }.padding(horizontal = 18.dp), verticalArrangement = Arrangement.Center) {
-                        Metin(Radyo.yaziyla(k.frekans), 30, if (s) r.anaYazi else r.yazi, FontWeight.SemiBold, satir = 1)
+                        Metin(RadyoKural.yaziyla(k.frekans), 30, if (s) r.anaYazi else r.yazi, FontWeight.SemiBold, satir = 1)
                         if (k.ad != null) Metin(k.ad, 20, if (s) r.anaYazi else r.ikincil, satir = 1)
                     }
                 }
