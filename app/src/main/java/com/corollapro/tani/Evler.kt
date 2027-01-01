@@ -62,17 +62,18 @@ internal fun calan(d: Durum.Ekran): Pair<String, String> {
     }
 }
 
+/** Rakamlarin altinda ve ustunde bosluk kalmasin diye kutu, yazi tipinin kendi yuksekliginden kucuk tutulur. */
 @Composable
-private fun Saat(s: String, boy: Int, p: Palet, harf: Float) = Yz(s, boy, p.yazi, FontWeight.Light, baslik = true, harf = harf, yukseklik = 1f)
+private fun Saat(s: String, boy: Int, p: Palet, harf: Float) = Box(Modifier.height(boy.dp).wrapContentHeight(unbounded = true)) { Yz(s, boy, p.yazi, FontWeight.Light, baslik = true, harf = harf, yukseklik = 1f) }
 
 /** Arac ekrani bolen cizginin ustunde durur; altinda dort ana is vardir. */
 @Composable
 internal fun EvCizgi(d: Durum.Ekran, p: Palet, sahne: Int, saat: String, tarih: String, carplay: String, i: Islem, serit: @Composable (Modifier) -> Unit) = Column(Modifier.fillMaxSize().background(p.zemin)) {
     Box(Modifier.fillMaxWidth().height(372.dp)) {
         Image(painterResource(sahne), null, Modifier.align(Alignment.TopEnd).requiredSize(1280.dp, 720.dp).offset(y = 174.dp), contentScale = ContentScale.FillBounds)
-        Column(Modifier.align(Alignment.TopStart).padding(start = 36.dp, top = 104.dp)) {
-            Saat(saat, 176, p, -7f)
-            Spacer(Modifier.height(14.dp))
+        Column(Modifier.align(Alignment.TopStart).padding(start = 36.dp, top = 112.dp)) {
+            Saat(saat, 160, p, -7f)
+            Spacer(Modifier.height(18.dp))
             Yz(tarih, 30, p.soluk, m = Modifier.padding(start = 6.dp))
         }
         serit(Modifier.align(Alignment.TopCenter).padding(start = 24.dp, end = 24.dp, top = 10.dp).fillMaxWidth())

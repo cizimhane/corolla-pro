@@ -51,7 +51,7 @@ adb shell svc data disable; adb shell svc wifi disable; sleep 4; dokun "Güncell
 bak "guncelle dugmesi internete kendisi baglaniyor" "ekranda 'son sürümü kullanıyorsun|hazır'"
 bak "is bitince wifi kapaniyor" "adb shell settings get global wifi_on | grep -q 0"
 # ZLink yayinini taklit et
-adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; adb shell input keyevent HOME; sleep 2; cek 4-baglandi; bak 'ekran baglantiyi gosteriyor' "ekranda 'CarPlay bağlı'"
+adb shell am broadcast -a com.zjinnova.zlink --es status CONNECTED --es phoneMode carplay_wireless >/dev/null; sleep 3; adb shell input keyevent HOME; sleep 2; cek 4-baglandi; bak 'ekran baglantiyi gosteriyor' "ekranda '\"Bağlı\"'"
 olc() { adb shell "log -p i -t z-link '$1'"; }
 olc "[AirPlay] Audio Latency Offset 44100, Sender 44100, Relative 0"; olc "[AirPlayReceiverSessionScreen] Late frame (244 ms, 1 total late frames): ab"
 sleep 70; adb shell am start -n $P/.AnaEkran >/dev/null; sleep 3; cek 4b-surus
