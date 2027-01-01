@@ -56,9 +56,17 @@ class KayitServisi : Service() {
                     Durum.ekran { copy(gmsBozuk = true) }
                 }
             },
+            { geriDegisti(it, "kayit") },
         )
     }
     private val cokmeler = CokmeSayaci()
+    private val perde by lazy { Perde(this) }
+    private val geri = GeriVites { geriDegisti(it, "denetleyici") }
+
+    private fun geriDegisti(geride: Boolean, kaynak: String) {
+        if (Durum.akis.value.geriVites != geride) Kayitci.olay("geri_vites", "geride" to geride, "kaynak" to kaynak)
+        Durum.ekran { copy(geriVites = geride) }
+    }
     private val gonderici by lazy { Gonderici(this, (application as TaniUygulamasi).gitHub) }
     private var kuruldu = false
     @Volatile private var onPlan = ""
@@ -96,6 +104,8 @@ class KayitServisi : Service() {
         if (kontak != null) Bekci.kontakBasi(this)
         Bekci.pencereleriUygula(this)
         agiDinle(); yayinlariDinle()
+        geri.basla()
+        perde.basla(kapsam)
         kapsam.launch(Dispatchers.IO) {
             // Kontagin ilk saniyeleri CarPlay'in; agir isler sonra baslar.
             delay(if (kontak != null) 20_000 else 3_000)
@@ -168,12 +178,16 @@ class KayitServisi : Service() {
     @Suppress("DEPRECATION")
     private fun yayinlariDinle() {
         dinle("$ZLINK.action.BACKCAR_START", "$ZLINK.action.BACKCAR_STOP") { i ->
-            Durum.ekran { copy(geriVites = i.action!!.endsWith("START")) }
+            geriDegisti(i.action!!.endsWith("START"), "yayin")
         }
         dinle(ZLINK, "$ZLINK.action.STATUS", "zjinnova.android.intent.action.ZLINK_STATUS") { i ->
             Kayitci.olay("zlink_yayin", "eylem" to i.action, "ekler" to ekler(i))
             val d = i.extras?.keySet().orEmpty().mapNotNull { k -> i.extras?.get(k)?.toString() }
             i.getStringExtra("phoneMode")?.takeIf { it.isNotBlank() }?.let { Durum.kip(this, it) }
+            when (i.getStringExtra("status")) {
+                "PHONE_CALL_ON", "PHONE_RING_ON" -> Durum.ekran { copy(arama = true) }
+                "PHONE_CALL_OFF", "PHONE_RING_OFF", "DISCONNECT" -> Durum.ekran { copy(arama = false) }
+            }
             if ("ACTION_ZJ_PHONEFOUND" in d) Durum.ekran { copy(telefonBulunduMs = SystemClock.elapsedRealtime()) }
             KontakDefteri.zlinkDurumu(d)?.let { b -> Durum.degistir(this) { carplay(b, it, "yayin") } }
         }
@@ -291,7 +305,7 @@ class KayitServisi : Service() {
     override fun onDestroy() {
         baglar.forEach { runCatching { unregisterReceiver(it) } }
         agDinleyici?.let { runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
-        sistem.durdur(); kapsam.cancel()
+        sistem.durdur(); kapsam.cancel(); geri.dur(); perde.bitir()
         Durum.ekran { copy(servis = false) }
         super.onDestroy()
     }

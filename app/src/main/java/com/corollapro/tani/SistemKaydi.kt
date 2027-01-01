@@ -10,6 +10,7 @@ class SistemKaydi(
     private val onPlan: (String) -> Unit,
     private val gecmisCarplay: (Boolean, Long) -> Unit,
     private val cokme: (String) -> Unit,
+    private val geri: (Boolean) -> Unit,
 ) {
     private val basladi = System.currentTimeMillis()
     private var is_: Thread? = null
@@ -39,6 +40,8 @@ class SistemKaydi(
                 val simdi = System.currentTimeMillis()
                 if (simdi / 60_000 != dakika) { dakika = simdi / 60_000; sayi = 0 }
                 if ("wm_set_resumed_activity" in s && yeni(s, simdi)) onde.find(s)?.let { onPlan(it.groupValues[1]) }
+                // Bu yayin yalnizca ZLink'e gittigi icin kayittan izlenir.
+                if ("ACKCAR_ST" in s && yeni(s, simdi)) geri("BACKCAR_START" in s)
                 if ("am_crash" in s && yeni(s, simdi)) coken.find(s)?.let { cokme(it.groupValues[1]) }
                 // Servis baslamadan onceki CarPlay durumunu gecmisten tamamla.
                 if ("AppEventsBroadcastSender" in s && "phoneMode=" in s) an(s)?.takeIf { it < basladi }?.let { t ->

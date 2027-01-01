@@ -25,6 +25,7 @@ class AnaEkran : ComponentActivity() {
     private var mesaj by mutableStateOf<String?>(null)
     private var surum by mutableStateOf<Surum?>(null)
     private var wifiKapat by mutableStateOf(true)
+    private var perde by mutableStateOf(true)
     private var pencereGizle by mutableStateOf(true)
     private var guncelleniyor by mutableStateOf(false)
     private var giris: Job? = null
@@ -32,14 +33,15 @@ class AnaEkran : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         KayitServisi.baslat(this, "ekran")
-        wifiKapat = Bekci.wifiKapatAcik(this); pencereGizle = Bekci.pencereGizleAcik(this)
+        perde = Perde.acik(this); wifiKapat = Bekci.wifiKapatAcik(this); pencereGizle = Bekci.pencereGizleAcik(this)
         if (BuildConfig.DEBUG && intent.hasExtra("ornekKod")) kod = GitHub.Kod("ABCD-1234", "", "https://github.com/login/device", 5, 900)
         setContent {
             val d by Durum.akis.collectAsState()
             SabitOlcek { TaniEkrani(
                 durum = d, adimlar = adimlar(yenile), kod = kod, mesaj = mesaj, surum = surum, guncelleniyor = guncelleniyor,
                 gonder = { mesaj = null; KayitServisi.baslat(this, "elle", KayitServisi.GONDER) },
-                guncelle = ::guncelle, wifiKapat = wifiKapat, pencereGizle = pencereGizle,
+                guncelle = ::guncelle, wifiKapat = wifiKapat, pencereGizle = pencereGizle, perde = perde,
+                perdeDegis = { perde = !perde; Perde.ayarla(this, perde) },
                 wifiKapatDegis = { wifiKapat = !wifiKapat; Bekci.wifiKapatAyarla(this, wifiKapat) },
                 pencereDegis = {
                     pencereGizle = !pencereGizle; Bekci.pencereGizleAyarla(this, pencereGizle)
@@ -58,6 +60,7 @@ class AnaEkran : ComponentActivity() {
 
     private fun adimlar(@Suppress("UNUSED_PARAMETER") tetik: Int): List<Adim> = listOf(
         Adim("Ana ekran yap", "Kontakta kendiliğinden açılabilmesi için gerekli. Açılan listede Corolla Pro'yu seç. İstediğin an eski ana ekrana dönebilirsin.", "Seçim sayfasını aç", Izinler.anaEkranMi(this), atlandi(10), { Izinler.anaEkranAc(this) }, { atla(10) }),
+        Adim("Bağlantı ekranı", "ZLink'in bağlantı sayfası yerine sade bir ekran görünsün diye gerekli. Geri viteste ve aramada çıkmaz.", "İzin ver", Perde.izin(this), atlandi(11), { Izinler.ustteAc(this) }, { atla(11) }),
         Adim("Arka planda çalışma", "Kayıt yarıda kesilmesin diye pil kısıtlamasını kaldır.", "İzin ver", Izinler.pil(this), atlandi(1), { Izinler.pilAc(this) }, { atla(1) }),
         Adim("GitHub bağlantısı", "Kayıtlar yalnızca senin gizli deponuna gider. Ekranda çıkan kodu iPhone'dan gireceksin.", "Kodu göster", gitHub.bagli, atlandi(3), ::baglan, { atla(3) }),
     )

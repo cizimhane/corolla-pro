@@ -14,6 +14,8 @@ public class TWUtil {
     private final Map<String, Handler> h = new HashMap<>();
     private final Handler saat = new Handler(Looper.getMainLooper());
 
+    public TWUtil() {}
+    public int open(short[] olay) { return 0; }
     public TWUtil(int kanal) { if (kanal != 8) throw new IllegalArgumentException(); }
     public int open(short[] olay, int hiz) { return 0; }
     public int start() { return 0; }

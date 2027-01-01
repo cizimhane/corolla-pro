@@ -95,6 +95,11 @@ object Karar {
     fun carplayAcilsin(k: Kontak, sonAcilan: String?, simdiMs: Long, geriVites: Boolean, arama: Boolean) =
         !k.bagli && k.no != sonAcilan && simdiMs - k.basMs < 90_000 && !geriVites && !arama
 
+    /** Baglanti sayfasinin ustu yalnizca baglanti suresince ve ZLink ondeyken kapatilir. */
+    fun perde(d: Durum.Ekran, bagli: Boolean, simdiMs: Long, kapatildi: Boolean) =
+        !bagli && d.zlinkOnde && !d.geriVites && !d.arama && !d.yansitma && !kapatildi &&
+            (d.gecis == Yon.CARPLAY || (d.telefonBulunduMs >= 0 && simdiMs - d.telefonBulunduMs <= 15_000))
+
     /** Turkiye icin yaklasik gun dogumu ve batimi; konum gerektirmez. Saatler UTC+3. */
     fun gunduzMu(yilinGunu: Int, saat: Double): Boolean {
         val e = Math.toRadians(39.0)

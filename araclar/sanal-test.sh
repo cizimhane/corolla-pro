@@ -68,6 +68,22 @@ dokun Ufuk; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6b-ufuk-gece
 adb shell svc wifi disable; sleep 2
 dokun Görünüm; sleep 2; dokun Far; sleep 1; adb shell input keyevent HOME; sleep 2; cek 6c-far-gece
 dokun Görünüm; sleep 2; dokun Stüdyo; sleep 1
+# Baglanti ekrani: yalnizca baglanirken, geri viteste ve aramada asla
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell setprop sys.reverse.exit 1
+yay() { adb shell am broadcast -a com.zjinnova.zlink --es status $1 --es phoneMode carplay_wireless >/dev/null; }
+perdevar() { adb shell dumpsys window windows | grep -q 'ty=APPLICATION_OVERLAY'; }
+zon() { adb shell "log -p i -t wm_set_resumed_activity '[0,com.zjinnova.zlink/com.zjinnova.android.zlink.features.main.MainActivity,deneme]'"; }
+geri() { adb shell "log -p i -t zj 'SystemEventsBroadcastReceiver: action=com.zjinnova.zlink.action.BACKCAR_$1'"; }
+zon; yay ACTION_ZJ_PHONEFOUND; sleep 2; cek 7a-perde
+bak "baglanirken sade ekran cikiyor" "perdevar"
+geri START; sleep 1.5; bak "geri viteste kalkiyor" "! perdevar"
+yay ACTION_ZJ_PHONEFOUND; sleep 1.5; bak "geri vitesteyken hic cikmiyor" "! perdevar"
+geri STOP; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; bak "geri vitesten sonra donuyor" "perdevar"
+yay PHONE_RING_ON; sleep 1; bak "arama gelince kalkiyor" "! perdevar"
+yay PHONE_RING_OFF; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; adb shell setprop sys.reverse.exit 0; sleep 1; bak "ikinci geri vites isaretiyle kalkiyor" "! perdevar"
+adb shell setprop sys.reverse.exit 1; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; yay CONNECTED; sleep 2; bak "carplay gelince kalkiyor" "! perdevar"
+yay DISCONNECT; oku; grep -E '"perde"|geri_vites' $O/olay.txt | tee -a $S
+adb shell "log -p i -t wm_set_resumed_activity '[0,$P/.AnaSayfa,deneme]'"; sleep 1
 # Yanlis kip uyarisi ve uygulama listesi
 adb shell input keyevent HOME; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode mirror >/dev/null; sleep 2; cek 5b-kip-uyarisi
 bak "yanlis kip uyarisi" "ekranda 'yansıtma kipinde'"
