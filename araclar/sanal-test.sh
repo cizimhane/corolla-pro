@@ -98,6 +98,16 @@ yay MAIN_AUDIO_STOP
 dokun Yansıt; sleep 2; bak "ilk yansitmada ogretme sayfasi" "ekranda 'bir kez göster'"
 dokun Başla; sleep 4; bak "yardimci yalnizca istenince aciliyor" "adb shell settings get secure enabled_accessibility_services | grep -q YansitmaYardimci"
 adb shell settings delete secure enabled_accessibility_services >/dev/null
+# Aractaki durum: baska uygulama ekranin agini acik tutarken internet dugmesi
+adb shell input keyevent HOME; adb shell svc wifi disable; sleep 2
+adb shell cmd wifi start-softap Deneme open 2>&1 | tail -1 | tee -a $S; sleep 4
+if adb shell dumpsys wifi | grep -qE 'mWifiApState: ?13|WIFI_AP_STATE_ENABLED|curState=StartedState'; then
+  oku; N=$(grep -c wifi_ac $O/olay.txt); dokun "İnternet"; sleep 8; cek 7e-ag-acikken; oku; grep wifi_ac $O/olay.txt | tail -1 | tee -a $S
+  adb logcat -d | grep -iE "only Settings can toggle|SoftAp" | tail -3 | cut -c1-200 | tee -a $S
+  adb shell dumpsys window windows | grep -E "mCurrentFocus|mFocusedApp" | tee -a $S
+else echo "BILGI sanal cihaz ag paylasimini acamadi, bu deneme atlandi" | tee -a $S; fi
+adb shell cmd wifi stop-softap >/dev/null 2>&1; sleep 2; adb shell svc wifi disable
+adb shell am force-stop $P; sleep 1; adb shell input keyevent HOME; sleep 6
 # Yanlis kip uyarisi ve uygulama listesi
 adb shell input keyevent HOME; adb shell am broadcast -a com.zjinnova.zlink --es status LINK_TYPE_CHANGE --es phoneMode mirror >/dev/null; sleep 2; cek 5b-kip-uyarisi
 bak "yanlis kip uyarisi" "ekranda 'yansıtma kipinde'"
