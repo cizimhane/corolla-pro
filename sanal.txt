@@ -1,0 +1,19 @@
+Starting: Intent { cmp=com.corollapro.tani/.AnaSayfa }
+Status: ok
+LaunchState: COLD
+Activity: com.corollapro.tani/.AnaSayfa
+TotalTime: 1305
+WaitTime: 1307
+Complete
+GECTI  ilk acilista izin listesi
+GECTI  servis on planda calisiyor
+Success
+GECTI  zorla kapatilinca ana ekran ve servis donuyor
+GECTI  ana sayfa gorunuyor
+GECTI  acilis bir kez isaretlendi
+GECTI  acilis kapaniyor ve ana ekran kullaniliyor
+    versionName=0.7.0 ->     versionName=0.8.0
+GECTI  imzali surum kendini guncelliyor
+GECTI  guncel imzali surum calisiyor
+GECTI  imzali surumde cokme yok
+GECTI  github kodu aliniyor
