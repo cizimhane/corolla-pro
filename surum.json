@@ -1,7 +1,7 @@
 {
- "kod": 11,
- "ad": "0.6.0",
+ "kod": 12,
+ "ad": "0.7.0",
  "adres": "https://raw.githubusercontent.com/cizimhane/corolla-pro/gh-pages/CorollaTani.apk",
- "sha256": "9729d9504461db942513f63c23ebcdf29a48c8e95c07024903b9e1ac85e1a74a",
- "notlar": "Üç yeni ana ekran. CarPlay açıkken uygulama geri çekilir. Arama bitince radyo, yansıtma bitince CarPlay kendisi döner."
+ "sha256": "548de81370cf4919ffafe275a841afad0c785a85879fe6c1d003dc77fcbb4df0",
+ "notlar": "Yeni Sürüş sayfası (GPS hızı, yolculuklar, yakıt ve LPG, bakım, OBD), yeni Telefon sayfası, sade uygulama ekranı ve açılış. Kayıtlar artık yalnızca sen gönderince gider."
 }
