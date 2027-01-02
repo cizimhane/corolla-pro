@@ -1,0 +1,9 @@
+com.corollapro.tani.GitHubTest test 5 hata 0
+com.corollapro.tani.GecisTest test 4 hata 0
+com.corollapro.tani.SurusTest test 7 hata 0
+com.corollapro.tani.AracKaydiTest test 4 hata 0
+com.corollapro.tani.RadyoTest test 4 hata 0
+com.corollapro.tani.YolTest test 7 hata 0
+com.corollapro.tani.KontakTest test 6 hata 0
+com.corollapro.tani.BekciTest test 4 hata 0
+com.corollapro.tani.MaskeTest test 5 hata 0
