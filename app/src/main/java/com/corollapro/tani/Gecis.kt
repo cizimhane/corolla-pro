@@ -56,6 +56,22 @@ object Gecis {
         if (tercih(c).getString("sonIz", null) != i) tercih(c).edit().putString("sonIz", i).apply()
     }
 
+    /**
+     * Modulun yanitlarini fabrika uygulamasi da okudugu icin tek soru yetmez; birkac kez sorulup birlestirilir.
+     * En son baglanan telefon listede yoksa o gorunene kadar biraz daha beklenir.
+     */
+    private suspend fun listeyiAl(c: Context, m: BtModul, tur: Int, dur: () -> Boolean = { false }) {
+        val son = tercih(c).getString("sonIz", null)
+        fun tam() = telefonlar(c).let { l -> l.isNotEmpty() && (son == null || l.any { Maske.iz(it.adres) == son }) }
+        for (n in 1..6) {
+            if (dur() || n > tur && tam()) return
+            m.sor(); delay(500); sakla(c, m.telefonlar.value)
+        }
+    }
+
+    /** Ekranda gosterim sirasi: once CarPlay icin ilk aranacak telefon. */
+    fun sirali(c: Context, l: List<EsliTelefon>) = sira(l, tercih(c).getString("sonIz", null), seciliTelefon(c), Maske::iz)
+
     fun iptal() { is_?.cancel() }
 
     private fun aramada(c: Context) = (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_RINGTONE }
@@ -71,7 +87,7 @@ object Gecis {
         if (is_?.isActive == true) return
         is_ = k.launch {
             val m = BtModul.ac() ?: return@launch
-            try { m.sor(); withTimeoutOrNull(1500) { m.telefonlar.first { it.isNotEmpty() } }; delay(300); sakla(c, m.telefonlar.value) } finally { m.kapat() }
+            try { listeyiAl(c, m, 4) } finally { m.kapat() }
             Durum.ekran { copy(telefonSurum = telefonSurum + 1) }
         }
     }
@@ -98,7 +114,7 @@ object Gecis {
             // Kontakta modul son telefonu kendisi cagirir; ona sure taninir.
             bekle(if (kontakta) 9_000 else 600) { bulundu() || bagli() }
             if (!bulundu() && !bagli()) modul = BtModul.ac()
-            modul?.let { m -> m.sor(); withTimeoutOrNull(1_200) { m.telefonlar.first { it.isNotEmpty() } }; delay(250); sakla(c, m.telefonlar.value) }
+            modul?.let { m -> listeyiAl(c, m, 2) { bulundu() || bagli() } }
             var bos = 0
             while (deneme < 3 && !bulundu() && !bagli() && gecen() < 60_000) {
                 if (d().geriVites || aramada(c) || modul?.durum?.value == Bag.ARAMADA) { delay(500); continue }

@@ -99,7 +99,7 @@ private fun Canli(p: Palet, onde: Boolean, i: Islem) {
             Spacer(Modifier.width(22.dp))
             Column(Modifier.weight(1f)) {
                 Yz("km/sa", 34, p.yazi, FontWeight.Medium, baslik = true)
-                Yz(if (!h.izin) "Konum izni gerekiyor" else if (!h.acik) "Yolculuk kaydı kapalı" else if (h.konumKapali) "Ekranın konum ayarı kapalı" else if (hiz == null) uyduYazisi(h) else "GPS hızı, ${h.kullanilan} uydu", 24, p.soluk, satir = 2)
+                Yz(if (!h.izin) "Konum izni gerekiyor" else if (!h.acik) "Yolculuk kaydı kapalı" else if (h.konumKapali) "Ekranın konum ayarı kapalı" else if (hiz == null) uyduYazisi(h) else if (h.kullanilan > 0) "GPS hızı, ${h.kullanilan} uydu" else "GPS hızı", 24, p.soluk, satir = 2)
             }
             if (!h.izin) YzDugme("İzin ver", p, dolu = true, tikla = i.konumIzni)
             else if (h.konumKapali) { val c = LocalContext.current; YzDugme("Konumu aç", p, dolu = true) { runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } }

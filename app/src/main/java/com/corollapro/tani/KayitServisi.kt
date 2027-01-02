@@ -86,7 +86,7 @@ class KayitServisi : Service() {
             val an = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - g.second)
             val once = Durum.akis.value
             // Bu arada canli yayin geldiyse o gecerlidir.
-            if (g.first && !once.bagli) {
+            if (g.first && !once.bagli && SystemClock.elapsedRealtime() - an in -2_000..130_000) {
                 Kayitci.olay("carplay_zaten_bagli", "onceMs" to SystemClock.elapsedRealtime() - an)
                 Durum.degistir(this) { carplay(true, maxOf(an, simdiki?.basMs ?: an), "gecmis") }
                 carplayDegisti(true)

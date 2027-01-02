@@ -112,18 +112,20 @@ yay DISCONNECT; oku; grep -E '"perde"|geri_vites' $O/olay.txt | tee -a $S
 adb shell "log -p i -t wm_set_resumed_activity '[0,$P/.AnaSayfa,deneme]'"; sleep 1
 # Aractaki 2 Ocak hatasi: listede yanlis telefon varken dogru telefon modulun kaydindan ogrenilir ve o cagrilir
 adb shell "log -p d -t blink 'send_hfp_connect_status connect(1) addr(001122AABBCC) name(Deneme iPhone)'"; sleep 2
-adb shell input keyevent HOME; sleep 1; dokun CarPlay; sleep 7; cek 7e-baglaniyor
+adb install -r apk/sahte/zlink.apk >/dev/null 2>&1
+adb shell input keyevent HOME; sleep 1; dokun CarPlay; sleep 7; cek 7j-baglaniyor
+bak "baglanirken zlink sayfasi gorunmuyor" "perdevar"
 bak "carplay dogru telefonu cagiriyor" "adb logcat -d -s SahteModul | grep '8:6,1 metin' | tail -1 | grep -q 001122AABBCC"
 on() { adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -q "$1"; }
-for n in $(seq 1 25); do on $P && break; sleep 3; done; sleep 1; cek 7f-baglanamadi
+for n in $(seq 1 25); do on $P && break; sleep 3; done; sleep 1; cek 7j-baglanamadi
 bak "baglanamayinca zlink sayfasinda birakmiyor" "on $P && ekranda 'Telefon'"
 # CarPlay kontakta uygulamadan once baglandiysa taninir; ustune ekran cikmaz, CarPlay one gelir
 adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 6
 adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml
 adb shell "log -p i -t zj 'AppEventsBroadcastSender: #Intent;action=com.zjinnova.zlink;S.phoneMode=carplay_wireless;S.status=CONNECTED;end'"; sleep 2
-adb shell am start -n $P/.AnaSayfa >/dev/null; sleep 6; cek 7g-zaten-bagli; oku
+adb shell am start -n $P/.AnaSayfa >/dev/null; sleep 6; cek 7j-zaten-bagli; oku
 bak "onceden kurulan carplay taniniyor" "grep -q carplay_zaten_bagli $O/olay.txt && ! perdevar && on zlink"
-yay DISCONNECT; sleep 1; adb shell input keyevent HOME; sleep 2
+yay DISCONNECT; sleep 1; adb uninstall com.zjinnova.zlink >/dev/null; adb shell input keyevent HOME; sleep 2
 # Surus: GPS hizi ve mesafesi, sahte OBD cihazi, dolum kaydi
 python3 araclar/sahte-elm.py & ELM=$!
 adb shell setprop debug.corolla.obd 10.0.2.2:35000

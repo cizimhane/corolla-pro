@@ -146,12 +146,12 @@ private fun Rehber(h: Telefon.Hal, p: Palet) {
 }
 
 @Composable
-private fun Cihazlar(h: Telefon.Hal, p: Palet, i: Islem) = LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 28.dp)) {
+private fun Cihazlar(h: Telefon.Hal, p: Palet, i: Islem) { val c = androidx.compose.ui.platform.LocalContext.current; val sirali = remember(h.esli) { Gecis.sirali(c, h.esli) }; LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 28.dp)) {
     item {
         Row(verticalAlignment = Alignment.CenterVertically) { Baslik("Cihazlar", p, if (h.bagli) "${h.telefonAdi ?: "Telefon"} bağlı." else "Bağlanmak için telefonuna dokun.", Modifier.weight(1f)); if (h.bagli) YzDugme("Bağlantıyı kes", p) { Telefon.kes() } }
         Spacer(Modifier.height(22.dp)); Yatay(p)
     }
-    items(h.esli) { t ->
+    items(sirali) { t ->
         val bu = h.bagli && t.adres == h.adres
         Row(Modifier.fillMaxWidth().height(92.dp).clickable(role = Role.Button) { if (!bu) { Telefon.baglan(t); i.telefon(t.adres) } }, verticalAlignment = Alignment.CenterVertically) {
             Im(R.drawable.y_telefon, p.yazi); Spacer(Modifier.width(18.dp)); Yz(t.ad, 30, p.yazi, if (bu) FontWeight.SemiBold else FontWeight.Normal, Modifier.weight(1f))
@@ -168,4 +168,4 @@ private fun Cihazlar(h: Telefon.Hal, p: Palet, i: Islem) = LazyColumn(Modifier.f
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { YzDugme(if (h.araniyor) "Aranıyor" else "Yeni telefon ara", p, dolu = true, acik = !h.araniyor) { Telefon.tara() }; YzDugme("Ekranın Bluetooth sayfası", p, tikla = i.bluetooth) }
     }
-}
+} }
