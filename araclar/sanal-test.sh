@@ -37,6 +37,15 @@ adb shell am force-stop $P; sleep 1; adb shell input keyevent HOME; sleep 7
 bak "zorla kapatilinca ana ekran ve servis donuyor" "adb shell dumpsys activity services $P | grep -q 'isForeground=true'"
 cek 2-anasayfa-gece-gunduz
 bak "ana sayfa gorunuyor" "ekranda 'CarPlay' && ekranda 'Uygulamalar'"
+# Acilis: yeni kontakta farlar yanarak gelir, kendiliginden kapanir, ayni kontakta bir daha cikmaz
+adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 6
+adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml; adb shell "run-as $P sed -i '/acilis/d' shared_prefs/tercih.xml"
+adb shell "screenrecord --time-limit 9 /sdcard/acilis.mp4" & sleep 1
+adb shell am start -n $P/.AnaSayfa >/dev/null; sleep 10; adb pull /sdcard/acilis.mp4 $O/acilis.mp4 >/dev/null
+bak "acilis bir kez isaretlendi" "adb shell run-as $P cat shared_prefs/tercih.xml | grep -q acilisUyku"
+bak "acilis kapaniyor ve ana ekran kullaniliyor" "dokun Sürüş && sleep 2 && ekranda 'km/sa|Konum'"
+adb shell input keyevent HOME; sleep 2
+if [ ! -f araclar/kisa ]; then
 # Hata penceresi gizleme
 bak "hata pencereleri gizlendi" "[ \"\$(adb shell settings get global hide_error_dialogs | tr -d '\\r')\" = 1 ]"
 adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 3
@@ -44,9 +53,8 @@ for i in 1 2 3; do adb shell am crash com.android.settings; sleep 2; adb shell a
 bak "coken uygulama pencere acmiyor" "! adb shell dumpsys window windows | grep -q 'Application Error'"
 # Kontak basinda Wi-Fi kapatma
 adb shell svc wifi enable; sleep 5
-adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml; adb shell "run-as $P sed -i '/acilis/d' shared_prefs/tercih.xml"
-adb shell input keyevent HOME; for n in 1 2 3 4 5 6; do cek 2b-acilis-$n; done; sleep 5
-bak "acilis ekrani kapaniyor" "ekranda 'Uygulamalar'"
+adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml
+adb shell input keyevent HOME; sleep 8
 bak "kontakta wifi kapaniyor" "adb shell settings get global wifi_on | grep -q 0"
 adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 4; cek 3-baglanti
 bak "eski kisayol baglanti bolumune aciliyor" "ekranda 'öncelik ver'"
@@ -202,6 +210,7 @@ adb logcat -d -b crash > $O/cokme.txt
 adb shell dumpsys meminfo $P | grep -E 'TOTAL( PSS)?:' | tee -a $S
 
 # Yayinlanan (imzali) surum: eskisini kur, uygulama icinden guncelle
+fi # kisa
 if [ -f araclar/eski-surum.txt ]; then
   adb uninstall $P >/dev/null; adb shell svc wifi enable; sleep 12
   curl -fsSL "$(cat araclar/eski-surum.txt)" -o eski.apk && adb install eski.apk
