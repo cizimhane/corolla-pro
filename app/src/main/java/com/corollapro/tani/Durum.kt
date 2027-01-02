@@ -72,6 +72,15 @@ object Durum {
         return Nabiz(sayi, SystemClock.elapsedRealtime(), SystemClock.uptimeMillis())
     }
 
+    /** Kontak simdi mi basladi? Servis henuz fark etmemis olabilir; CarPlay'den sonra ana ekrana donmek yeni kontak degildir. */
+    @Synchronized
+    fun kontakTaze(c: Context, n: Nabiz): Boolean {
+        val a = ayar(c)
+        if (n.gecenMs < 120_000 || !a.contains("nAcilis")) return true
+        if (defter.yeniKontakMi(Nabiz(a.getInt("nAcilis", 0), a.getLong("nGecen", 0), a.getLong("nAyik", 0)), n) != null) return true
+        return defter.simdiki?.let { n.gecenMs - it.basMs < 15_000 } ?: false
+    }
+
     /** Yeni kontak basladiysa nedenini doner. */
     @Synchronized
     fun nabiz(c: Context): String? {

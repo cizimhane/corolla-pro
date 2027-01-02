@@ -135,7 +135,7 @@ private fun Yolculuklar(p: Palet) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 32.dp)) {
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                Row { Deger("Bugün", sayi(gun.km), "km", p, Modifier.weight(1f), 60); Deger("Bu ay", sayi(ay.km, 0), "km", p, Modifier.weight(1f), 60) }
+                Row { Deger("Bugün", sayi(gun.km), "km", p, Modifier.weight(1f), 60); Deger("Bu ay", if (ay.km < 100) sayi(ay.km) else sayi(ay.km, 0), "km", p, Modifier.weight(1f), 60) }
                 Spacer(Modifier.height(14.dp))
                 Yz("Bugün ${sureYazisi(gun.hareketSn)} yolda, ${sureYazisi(gun.durmaSn)} beklemede.", 24, p.soluk, satir = 2)
             }
@@ -245,7 +245,7 @@ private fun YakitBolumu(p: Palet) {
             return SayiFormu("Dolum ekle", listOf(Alan("Litre", "L", true), Alan("Tutar", "TL", true), Alan("Kilometre", "km", ilk = if (h.sayacKm >= 1) "${h.sayacKm.toLong()}" else "")), p, "Kaydet", { (it[0] ?: 0.0) > 0 && (it[2] ?: 0.0) > 0 }, { form = "" }, ust = {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { YakitTuru.entries.forEach { t -> Secim(t.ad, t == tur, p) { tur = t } }; Secim(if (tam) "Depo tam doldu" else "Depo tam dolmadı", tam, p) { tam = !tam } }
                 Spacer(Modifier.height(10.dp))
-            }) { d -> Yakit.ekle(c, Dolum(System.currentTimeMillis(), tur, d[0]!!, d[1] ?: 0.0, d[2]!!, tam)); if (!Yol.sayacGirildi(c)) Yol.sayacAyarla(c, d[2]!!); form = "" }
+            }) { d -> Yakit.ekle(c, Dolum(System.currentTimeMillis(), tur, d[0]!!, d[1] ?: 0.0, d[2]!!, tam)); Yol.sayacAyarla(c, d[2]!!); form = "" }
         }
         "depo" -> return SayiFormu("LPG tankı kaç litre alıyor?", listOf(Alan("Boşken dolan", "L", true, y.lpgDepo?.let { sayi(it) }.orEmpty())), p, "Kaydet", { (it[0] ?: 0.0) in 5.0..120.0 }, { form = "" }) { Yakit.depoAyarla(c, it[0]!!); form = "" }
         "km" -> return SayacFormu(p) { form = "" }

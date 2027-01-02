@@ -108,8 +108,8 @@ private fun Baglanti(d: Durum.Ekran, p: Palet, i: Islem) {
     Secenek("CarPlay'e öncelik ver", "Açıkken uygulama arka planda en az işi yapar.", p, Oncelik.acik(c)) { Oncelik.ayarla(c, it) }
     Secenek("Geri viteste müzik sürsün", "Ses, park sensörü duyulacak kadar kısılır.", p, Ses.acik(c)) { Ses.ayarla(c, it) }
     Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Yz("Ses yine kesilirse: araç ayarlarında Geri vites (Reverse) bölümüne gir, geri vites ses düzeyini (Reversing volume) en sağa çek.", 24, p.soluk, satir = 3, m = Modifier.weight(1f).padding(end = 24.dp))
-        YzDugme("Araç ayarları", p, tikla = i.ekranAyarlari)
+        Yz("Ses yine kesilirse Ekran ayarları içinde Geri vites (Reverse) bölümüne gir, ses düzeyini (Reversing volume) en sağa çek.", 24, p.soluk, satir = 3, m = Modifier.weight(1f).padding(end = 24.dp))
+        YzDugme("Ekran ayarları", p, tikla = i.ekranAyarlari)
     }
     Yatay(p)
     Secenek("Bağlanırken sade ekran", "ZLink'in bağlantı sayfası yerine aracın görünür.", p, Perde.acik(c)) { Perde.ayarla(c, it) }

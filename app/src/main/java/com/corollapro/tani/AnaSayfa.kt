@@ -92,7 +92,7 @@ class AnaSayfa : ComponentActivity() {
             val b2 by Bakim.hal.collectAsState()
             TamOlcek {
                 AnaSayfaEkrani(d, tema, sayfa, bolum, surusBolum, telefonBolum, bildiri, izinSurum, onde, islem)
-                if (acilis) AcilisEkrani(d.geriVites || d.arama) { acilis = false }
+                if (acilis) AcilisEkrani(d.geriVites || d.arama || d.bagli) { acilis = false }
                 b2.kod?.let { KodEkrani(it) { Bakim.vazgec() } }
             }
             LaunchedEffect(onde, d.kontaklar.lastOrNull()?.no, d.geriVites) {
@@ -114,13 +114,15 @@ class AnaSayfa : ComponentActivity() {
 
     override fun onRequestPermissionsResult(kod: Int, izinler: Array<String>, sonuc: IntArray) { super.onRequestPermissionsResult(kod, izinler, sonuc); Yol.basla(this) }
 
-    /** Kontagin ilk acilisinda bir kez; CarPlay'i bekletmez, geri viteste hic gorunmez. */
+    /** Kontagin basinda bir kez; CarPlay'i bekletmez, geri viteste ve aramada hic gorunmez. */
     private fun acilisBak() {
-        val k = Durum.akis.value.kontaklar.lastOrNull() ?: return
         val t = getSharedPreferences("tercih", MODE_PRIVATE)
-        if (t.getString("acilisKontak", null) == k.no || !t.getBoolean("acilis", true)) return
-        t.edit().putString("acilisKontak", k.no).apply()
-        if (SystemClock.elapsedRealtime() - k.basMs < 60_000 && !Durum.akis.value.geriVites && GeriVites.cikildi()) acilis = true
+        val n = Durum.nabizOku(this); val uyku = n.gecenMs - n.ayiktaMs
+        if (t.getInt("acilisSayi", -1) == n.acilisSayisi && uyku - t.getLong("acilisUyku", 0) < 30_000) return
+        t.edit().putInt("acilisSayi", n.acilisSayisi).putLong("acilisUyku", uyku).apply()
+        val d = Durum.akis.value
+        if (!t.getBoolean("acilis", true) || sayfa != Sayfa.EV || d.bagli || d.geriVites || d.arama || !GeriVites.cikildi()) return
+        acilis = Durum.kontakTaze(this, n)
     }
 
     /** Kendi sayfamizin gercek ekrandaki goruntusu, surum basina bir kez kayda eklenir. Telefon sayfasi alinmaz. */

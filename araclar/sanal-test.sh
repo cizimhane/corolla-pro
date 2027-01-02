@@ -44,7 +44,9 @@ for i in 1 2 3; do adb shell am crash com.android.settings; sleep 2; adb shell a
 bak "coken uygulama pencere acmiyor" "! adb shell dumpsys window windows | grep -q 'Application Error'"
 # Kontak basinda Wi-Fi kapatma
 adb shell svc wifi enable; sleep 5
-adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml; adb shell input keyevent HOME; sleep 8
+adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml; adb shell "run-as $P sed -i '/acilis/d' shared_prefs/tercih.xml"
+adb shell input keyevent HOME; for n in 1 2 3 4 5 6; do cek 2b-acilis-$n; done; sleep 5
+bak "acilis ekrani kapaniyor" "ekranda 'Uygulamalar'"
 bak "kontakta wifi kapaniyor" "adb shell settings get global wifi_on | grep -q 0"
 adb shell am start -W -n $P/.AnaEkran | tee -a $S; sleep 4; cek 3-baglanti
 bak "eski kisayol baglanti bolumune aciliyor" "ekranda 'öncelik ver'"
@@ -115,9 +117,10 @@ bak "ariza kodlari okunuyor" "ekranda 'P0133, P0420'"
 dokun Canlı; sleep 1; cek 8e-canli-obd
 dokun "Yakıt ve LPG"; sleep 1; dokun "Dolum ekle"; sleep 1; dokun 4; dokun 1; dokun Tutar; dokun 9; dokun 5; dokun 0; dokun Kilometre; dokun 5; dokun 0; dokun 0; dokun 0; dokun 0; cek 8f-dolum; dokun Kaydet; sleep 1
 dokun "Dolum ekle"; sleep 1; dokun 3; dokun 6; dokun Kilometre; dokun 5; dokun 0; dokun 4; dokun 0; dokun 0; dokun Kaydet; sleep 1; cek 8g-yakit
+bak "dolumdaki kilometre sayaca isleniyor" "ekranda '50.40[0-9] km'"
 bak "lpg tuketimi hesaplaniyor" "ekranda '\"9,0\"'"
 dokun Bakım; sleep 1; dokun "Motor yağı ve filtresi"; sleep 1; cek 8h-bakim-formu; dokun Kaydet; sleep 1; cek 8i-bakim
-bak "bakim kalani yaziyor" "ekranda 'Kalan: 15.000 km'"
+bak "bakim kalani yaziyor" "ekranda 'Kalan: (15.000|14.99[0-9]) km'"
 kill $ELM; adb shell setprop debug.corolla.obd ''; adb shell setprop debug.corolla.obd x
 # Telefon: rehber, son aramalar, arama ve kapatma
 adb shell input keyevent HOME; sleep 1; dokun Telefon; sleep 3; cek 9c-telefon
