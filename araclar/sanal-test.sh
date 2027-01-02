@@ -218,7 +218,7 @@ if [ -f araclar/eski-surum.txt ]; then
   adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
   adb shell am start -W -n $P/.AnaEkran >/dev/null; sleep 6
   E=$(adb shell dumpsys package $P | grep -m1 versionName)
-  dokun "Güncelle"; sleep 6; cek 7-guncelle; dokun "Yükle"; sleep 12; cek 8-yukle
+  dokun Güncelleme; sleep 2; dokun "Güncelle"; sleep 25; cek 7-guncelle; dokun "Yükle"; sleep 12; cek 8-yukle
   dokun Update || dokun Install; sleep 15; cek 9-yuklendi
   Y=$(adb shell dumpsys package $P | grep -m1 versionName); echo "$E -> $Y" | tee -a $S
   bak "imzali surum kendini guncelliyor" "[ \"$E\" != \"$Y\" ]"
