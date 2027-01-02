@@ -70,8 +70,8 @@ object ElmCozucu {
         val govdeler = if (parcali.isNotEmpty()) listOf(parcali.joinToString("") { it.substringAfter(':') }) else s.filter { it.startsWith("43") }
         return govdeler.filter { it.startsWith("43") }.flatMap { g ->
             var d = g.drop(2)
-            // CAN'de ilk bayt kod sayisidir; eski hatlarda yoktur.
-            if (d.length % 4 == 2) { val n = d.take(2).toInt(16); d = d.drop(2).take(n * 4) }
+            // CAN'de ilk bayt kod sayisidir; eski hatlarda yoktur. Cok cerceveli yanit her zaman CAN'dir ve sonu sifirla doldurulur.
+            if (d.length >= 2 && (parcali.isNotEmpty() || d.length % 4 == 2)) { val n = d.take(2).toInt(16); d = d.drop(2).take(n * 4) }
             d.chunked(4).filter { it.length == 4 && it != "0000" }.map { k -> "PCBU"[k[0].digitToInt(16) shr 2].toString() + (k[0].digitToInt(16) and 3) + k.drop(1) }
         }.distinct()
     }
