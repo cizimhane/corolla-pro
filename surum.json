@@ -1,7 +1,7 @@
 {
- "kod": 12,
- "ad": "0.7.0",
+ "kod": 13,
+ "ad": "0.8.0",
  "adres": "https://raw.githubusercontent.com/cizimhane/corolla-pro/gh-pages/CorollaTani.apk",
- "sha256": "548de81370cf4919ffafe275a841afad0c785a85879fe6c1d003dc77fcbb4df0",
- "notlar": "Yeni Sürüş sayfası (GPS hızı, yolculuklar, yakıt ve LPG, bakım, OBD), yeni Telefon sayfası, sade uygulama ekranı ve açılış. Kayıtlar artık yalnızca sen gönderince gider."
+ "sha256": "9c7bc82f79459264186d8a808d42075dcd5d23999b710a6d3e6b244606d9b308",
+ "notlar": "CarPlay artık doğru telefonu arar ve kontakta zaten bağlıysa beklemeden açılır. Geri viteste ses, radyoda direksiyon tuşları, açılış ekranı ve GPS durumu düzeltildi."
 }
