@@ -40,6 +40,7 @@ bak "ana sayfa gorunuyor" "ekranda 'CarPlay' && ekranda 'Uygulamalar'"
 # Acilis: yeni kontakta farlar yanarak gelir, kendiliginden kapanir, ayni kontakta bir daha cikmaz
 adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 6
 adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml; adb shell "run-as $P sed -i '/acilis/d' shared_prefs/tercih.xml"
+adb shell setprop sys.reverse.exit 1
 adb shell "screenrecord --time-limit 9 /sdcard/acilis.mp4" & sleep 1
 adb shell am start -n $P/.AnaSayfa >/dev/null; sleep 10; adb pull /sdcard/acilis.mp4 $O/acilis.mp4 >/dev/null
 bak "acilis bir kez isaretlendi" "adb shell run-as $P cat shared_prefs/tercih.xml | grep -q acilisUyku"

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="zemin">#0B0D10</color>
+    <color name="zemin">#0C0F12</color>
     <style name="Tema" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/zemin</item>
         <item name="android:windowFullscreen">true</item>
