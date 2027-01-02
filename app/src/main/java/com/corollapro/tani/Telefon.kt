@@ -1,5 +1,6 @@
 package com.corollapro.tani
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -37,24 +38,33 @@ object Telefon {
     private var kapanacak = false
     private var siradaki = 0L
     private val rehber = LinkedHashMap<String, Kisi>()
-    private val sonlar = ArrayList<SonArama>()
+    private val sonlar = java.util.TreeMap<Int, SonArama>()
     private var soruldu = false
+    private var uyg: Context? = null
+    private var hatGeldi = false
+    private var turSayisi = 0
+    /** Yanitlarin bir bolumunu fabrika uygulamasi okuyabilir; hat ve telefon listesi gelene kadar yeniden sorulur. */
+    private val yinele = object : Runnable {
+        override fun run() { if (u == null || turSayisi >= 6 || (hatGeldi && hal.value.esli.isNotEmpty() && turSayisi >= 2)) return; turSayisi++; yaz(HAT_SOR); yaz(ESLI_SOR, 3); el.postDelayed(this, 1_300) }
+    }
+    private val rehberTur = Runnable { if (u != null && hal.value.bagli) { yaz(REHBER, HEPSI); yaz(SONLAR, HEPSI) } }
     private val dinleyici = Handler(Looper.getMainLooper()) { m -> runCatching { geldi(m) }; true }
 
     private fun yaz(vararg s: Int) = sirala { it.javaClass.getMethod("write", *Array(s.size) { Int::class.javaPrimitiveType }).invoke(it, *s.toTypedArray()) }
     private fun yazMetin(ne: Int, a: Int, t: String) = sirala { val i = Int::class.javaPrimitiveType; it.javaClass.getMethod("write", i, i, i, Any::class.java, Any::class.java).invoke(it, ne, a, 0, t, null) }
     private fun sirala(f: (Any) -> Unit) { val t = SystemClock.uptimeMillis(); siradaki = maxOf(t, siradaki + 60); el.postAtTime({ u?.let { runCatching { f(it) } } }, siradaki) }
 
-    fun ac() {
-        kapanacak = false
-        if (u != null) { sor(); return }
+    fun ac(c: Context) {
+        uyg = c.applicationContext
+        kapanacak = false; turSayisi = 0; hatGeldi = false
+        if (u != null) { sor(); el.postDelayed(yinele, 1_300); return }
         runCatching {
             val o = BtModul.kanal()
             o.javaClass.getMethod("start").invoke(o)
             o.javaClass.getMethod("addHandler", String::class.java, Handler::class.java).invoke(o, AD, dinleyici)
             u = o
-        }.onSuccess { hal.value = hal.value.copy(acik = true, hata = false); sor() }
-            .onFailure { Kayitci.olay("telefon", "hata" to (it.cause ?: it).toString().take(140)); hal.value = Hal(hata = true) }
+        }.onSuccess { hal.value = hal.value.copy(acik = true, hata = false, esli = Gecis.telefonlar(c)); sor(); el.postDelayed(yinele, 1_300) }
+            .onFailure { Kayitci.olay("telefon", "hata" to (it.cause ?: it).toString().take(140)); hal.value = Hal(hata = true, esli = Gecis.telefonlar(c)) }
     }
 
     private fun sor() { yaz(HAT_SOR); yaz(ESLI_SOR, 3); yaz(ARA, HEPSI) }
@@ -65,6 +75,7 @@ object Telefon {
     private fun kapat() {
         kapanacak = false
         if (hal.value.araniyor) yaz(TARA, 0)
+        el.removeCallbacks(yinele); el.removeCallbacks(rehberTur)
         el.postDelayed({
             val o = u ?: return@postDelayed
             u = null
@@ -97,7 +108,7 @@ object Telefon {
     fun sesiTasi() = yaz(SES_TASI)
     fun rehberYenile() { hal.value = hal.value.copy(rehberYukleniyor = true); yaz(REHBER, 1); el.postDelayed({ hal.value = hal.value.copy(rehberYukleniyor = false) }, 45_000) }
     fun tara() { hal.value = hal.value.copy(araniyor = true, bulunan = emptyList()); yaz(TARA, HEPSI); el.postDelayed({ if (hal.value.araniyor) { yaz(TARA, 0); hal.value = hal.value.copy(araniyor = false) } }, 45_000) }
-    fun baglan(t: EsliTelefon) { hal.value = hal.value.copy(baglaniyor = t.adres); yazMetin(BAGLAN, 1, t.adres); baglanmaSuresi() }
+    fun baglan(t: EsliTelefon) { hal.value = hal.value.copy(baglaniyor = t.adres); yazMetin(BAGLAN, 1, t.adres); baglanmaSuresi(); turSayisi = 0; el.removeCallbacks(yinele); el.postDelayed(yinele, 2_500) }
     fun esle(yer: Int, t: EsliTelefon) { yaz(TARA, 0); hal.value = hal.value.copy(baglaniyor = t.adres, araniyor = false); yaz(TARA, yer); baglanmaSuresi() }
     private fun baglanmaSuresi() { el.postDelayed({ hal.value = hal.value.copy(baglaniyor = null) }, 20_000) }
     fun kes() = yaz(BAGLAN, 0)
@@ -107,25 +118,24 @@ object Telefon {
     private fun geldi(m: Message) {
         val bir = BtModul.parca(m.obj, "obj3"); val iki = BtModul.parca(m.obj, "obj4")
         when (m.what) {
-            HAT_DEGISTI -> hat(m.arg1 == 2)
-            HAT -> hat(m.arg1 in 3..6)
+            HAT_DEGISTI -> { hatGeldi = true; if (m.arg1 != 1) hat(m.arg1 == 2) }
+            HAT -> { hatGeldi = true; hat(m.arg1 in 3..6) }
             ESLI -> if (m.arg1 == 0) { hal.value = hal.value.copy(adres = bir ?: hal.value.adres, telefonAdi = iki ?: hal.value.telefonAdi); listeleriIste() }
-            else if (bir != null) hal.value = hal.value.copy(esli = (if (m.arg1 == 1) emptyList() else hal.value.esli.filter { it.adres != bir }) + EsliTelefon(bir, iki ?: "Telefon"))
+            else if (bir != null) { val l = Gecis.birlestir(hal.value.esli, listOf(EsliTelefon(bir, iki ?: "Telefon"))); hal.value = hal.value.copy(esli = l); uyg?.let { Gecis.sakla(it, l) } }
             BULUNAN -> if (m.arg1 == 0) hal.value = hal.value.copy(araniyor = false)
             else if (bir != null) hal.value = hal.value.copy(bulunan = hal.value.bulunan.filter { it.second.adres != bir } + (m.arg1 to EsliTelefon(bir, iki ?: "Adsız cihaz")))
             ARAMA_HALI -> gorusme(m.arg1, bir, iki)
             REHBER_HALI -> { hal.value = hal.value.copy(rehberYukleniyor = m.arg1 == 1); rehberiYaz() }
-            REHBER_KISI -> { if (m.arg1 == 0) rehber.clear(); if (bir != null) rehber["$iki|$bir"] = Kisi(iki, bir); el.removeCallbacks(rehberYaz); el.postDelayed(rehberYaz, 300) }
+            REHBER_KISI -> { if (bir != null) rehber["$iki|$bir"] = Kisi(iki, bir); el.removeCallbacks(rehberYaz); el.postDelayed(rehberYaz, 300) }
             SON -> {
-                if (m.arg1 and 0xFFFFFF == 0) sonlar.clear()
-                if (bir != null) { val b = m.arg1 ushr 24; sonlar.add(0, SonArama(Kisi(iki, bir), if (b and 1 == 0) AramaTuru.GIDEN else if (b and 2 == 0) AramaTuru.CEVAPSIZ else AramaTuru.GELEN)) }
+                if (bir != null) { val b = m.arg1 ushr 24; sonlar[m.arg1 and 0xFFFFFF] = SonArama(Kisi(iki, bir), if (b and 1 == 0) AramaTuru.GIDEN else if (b and 2 == 0) AramaTuru.CEVAPSIZ else AramaTuru.GELEN) }
                 el.removeCallbacks(sonYaz); el.postDelayed(sonYaz, 300)
             }
         }
     }
 
     private val rehberYaz = Runnable { rehberiYaz() }
-    private val sonYaz = Runnable { hal.value = hal.value.copy(sonlar = sonlar.take(80)) }
+    private val sonYaz = Runnable { hal.value = hal.value.copy(sonlar = sonlar.values.reversed().take(80)) }
     private fun rehberiYaz() { val s = java.text.Collator.getInstance(java.util.Locale("tr")); hal.value = hal.value.copy(rehber = rehber.values.sortedWith { a, b -> s.compare(a.gorunen, b.gorunen) }) }
 
     private fun hat(bagli: Boolean) {
@@ -135,7 +145,7 @@ object Telefon {
         Kayitci.olay("telefon", "bagli" to bagli)
     }
 
-    private fun listeleriIste() { if (soruldu || !hal.value.bagli) return; soruldu = true; yaz(REHBER, 255); yaz(REHBER, 127); yaz(SONLAR, HEPSI) }
+    private fun listeleriIste() { if (soruldu || !hal.value.bagli) return; soruldu = true; yaz(REHBER, 255); yaz(REHBER, 127); yaz(SONLAR, HEPSI); for (ms in listOf(4_000L, 9_000L, 16_000L)) el.postDelayed(rehberTur, ms) }
 
     private fun gorusme(n: Int, numara: String?, ad: String?) {
         val g = when (n) { 0 -> Gorusme.YOK; 1 -> Gorusme.GELEN; 2 -> Gorusme.SURUYOR; else -> Gorusme.ARANIYOR }

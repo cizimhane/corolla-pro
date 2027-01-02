@@ -11,7 +11,7 @@ class BekciTest {
         assertFalse(Karar.carplayAcilsin(k, null, 2_000, true, false))
         assertFalse(Karar.carplayAcilsin(k, null, 2_000, false, true))
         assertFalse(Karar.carplayAcilsin(k, null, 200_000, false, false))
-        assertFalse(Karar.carplayAcilsin(k.copy(bagli = true), null, 2_000, false, false))
+        assertTrue("kontakta zaten bagliysa CarPlay one gelir", Karar.carplayAcilsin(k.copy(bagli = true), null, 2_000, false, false))
     }
 
     @Test fun `art arda coken uygulama yakalanir, seyrek cokme yakalanmaz`() {

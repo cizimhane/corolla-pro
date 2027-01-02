@@ -60,7 +60,19 @@ class YansitmaYardimci : AccessibilityService() {
         Kayitci.olay("sayfa", "paket" to paket, "onde" to rootInActiveWindow?.packageName?.toString(), "ogeler" to l.take(50).joinToString(" ; "))
     }
 
+    /** Gorunen sayfadaki yazilar ve acik/kapali durumlari. */
+    fun metinler(paket: String): String {
+        val l = LinkedHashSet<String>()
+        gez(kok(paket)) { n ->
+            val t = (n.text ?: n.contentDescription)?.toString()?.trim().orEmpty()
+            if (t.isNotEmpty()) l += Maske.metin(t.take(60)) + if (n.isCheckable) (if (n.isChecked) " [açık]" else " [kapalı]") else ""
+            else if (n.isCheckable) l += "${n.viewIdResourceName?.substringAfter('/')} " + if (n.isChecked) "[açık]" else "[kapalı]"
+        }
+        return l.take(90).joinToString(" | ")
+    }
+
     companion object {
+        const val ARAC_AYARLARI = "com.dofun.carsetting"
         @Volatile var ornek: YansitmaYardimci? = null
         private const val AYARLAR = "com.android.settings"
         private fun p(c: Context) = c.getSharedPreferences("yansitma", Context.MODE_PRIVATE)

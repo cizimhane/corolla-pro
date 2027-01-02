@@ -33,6 +33,7 @@ internal fun TelefonSayfasi(d: Durum.Ekran, p: Palet, bolum: TelefonBolum, i: Is
     val h by Telefon.hal.collectAsState()
     if (d.bagli && h.gorusme == Gorusme.YOK) return CarplayArama(p, i)
     if (h.gorusme != Gorusme.YOK) return GorusmeEkrani(h, p)
+    if (d.gecis == Yon.CARPLAY) return Box(Modifier.fillMaxSize().background(p.zemin)) { Bos("iPhone aranıyor", "Bağlanınca CarPlay kendiliğinden açılır. iPhone'un Bluetooth'u açık ve yakında olsun.", p, "Vazgeç", i.gecisIptal) }
     YanMenu(TelefonBolum.entries.map { it.ad }, bolum.ordinal, p, sec = { i.telefonBolum(TelefonBolum.entries[it]) }) {
         when {
             h.hata -> Bos("Telefon modülüne ulaşılamadı", "Ekranın kendi Bluetooth sayfasını kullanabilirsin.", p, "Bluetooth sayfasını aç", i.bluetooth)

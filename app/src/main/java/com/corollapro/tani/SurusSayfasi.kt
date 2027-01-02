@@ -81,6 +81,13 @@ private fun DegerSatiri(p: Palet, l: List<Triple<String, String, String?>>, yuk:
 }
 
 // --- Canli ---
+/** Hiz neden gorunmuyor, surucu acikca bilsin. */
+internal fun uyduYazisi(h: Yol.Hal): String = when {
+    h.uydu == null -> "GPS açılıyor"
+    h.uydu == 0 -> "Uydu görünmüyor. Açık havada birkaç dakika bekle."
+    else -> "${h.uydu} uydu görünüyor, konum aranıyor"
+}
+
 @Composable
 private fun Canli(p: Palet, onde: Boolean, i: Islem) {
     val h by Yol.hal.collectAsState()
@@ -92,9 +99,10 @@ private fun Canli(p: Palet, onde: Boolean, i: Islem) {
             Spacer(Modifier.width(22.dp))
             Column(Modifier.weight(1f)) {
                 Yz("km/sa", 34, p.yazi, FontWeight.Medium, baslik = true)
-                Yz(if (!h.izin) "Konum izni gerekiyor" else if (!h.acik) "Yolculuk kaydı kapalı" else if (hiz == null) "GPS sinyali bekleniyor" else "GPS hızı", 24, p.soluk)
+                Yz(if (!h.izin) "Konum izni gerekiyor" else if (!h.acik) "Yolculuk kaydı kapalı" else if (h.konumKapali) "Ekranın konum ayarı kapalı" else if (hiz == null) uyduYazisi(h) else "GPS hızı, ${h.kullanilan} uydu", 24, p.soluk, satir = 2)
             }
             if (!h.izin) YzDugme("İzin ver", p, dolu = true, tikla = i.konumIzni)
+            else if (h.konumKapali) { val c = LocalContext.current; YzDugme("Konumu aç", p, dolu = true) { runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
             else Column(horizontalAlignment = Alignment.End) { h.yon?.let { Yz(yonAdi(it), 30, p.yazi, FontWeight.Medium) }; h.rakim?.let { Yz("Rakım $it m", 24, p.soluk) } }
         }
         HizCetveli(hiz, p)

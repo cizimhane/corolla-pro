@@ -35,6 +35,7 @@ class Perde(private val c: Context) {
     private var seritYazi = ""
     private var acilisMs = 0L
     private var kapaliMs = -1L
+    private var dokunuldu = false
 
     fun basla(k: CoroutineScope) = k.launch(Dispatchers.Main) {
         while (true) {
@@ -91,7 +92,8 @@ class Perde(private val c: Context) {
                 if (bagli && !d.geriVites && !d.arama) { val son = simdi + 700; while (SystemClock.elapsedRealtime() < son) { val x = Durum.akis.value; if (x.geriVites || x.arama || !x.zlinkOnde) break; delay(50) } }
                 kaldir(if (bagli) "carplay" else if (d.geriVites) "geri_vites" else if (d.arama) "arama" else "bitti")
             }
-            gorunum != null && simdi - acilisMs > 25_000 -> { kapaliMs = simdi; kaldir("sure") }
+            // Gecis surdugu surece ZLink'in bekleme sayfasi gorunmesin; yine de sinirsiz kalmaz.
+            gorunum != null && simdi - acilisMs > (if (d.gecis != null) 75_000 else 25_000) -> { kapaliMs = simdi; kaldir("sure") }
             gorunum != null && !GeriVites.cikildi() -> kaldir("geri_vites")
             gorunum != null -> adimlariYaz(d)
         }
@@ -112,8 +114,8 @@ class Perde(private val c: Context) {
             t to cizgi
         }
         g.addView(satir, FrameLayout.LayoutParams(px(820), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = px(84) })
-        g.addView(yazi("Kapatmak için ekrana dokun", 24, R.font.redhattext_duz, SOLUK), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = px(24) })
-        g.setOnTouchListener { _, _ -> kapaliMs = SystemClock.elapsedRealtime(); kaldir("dokunma"); true }
+        g.addView(yazi("Ana ekrana dönmek için dokun, bağlantı arkada sürer", 24, R.font.redhattext_duz, SOLUK), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = px(24) })
+        g.setOnTouchListener { _, _ -> if (!dokunuldu) { dokunuldu = true; Bekci.evAc(c); g.postDelayed({ kapaliMs = SystemClock.elapsedRealtime(); kaldir("dokunma") }, 350) }; true }
         adimlariYaz(Durum.akis.value)
         val p = WindowManager.LayoutParams(
             -1, -1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -121,7 +123,7 @@ class Perde(private val c: Context) {
         )
         p.title = "CorollaPerde"
         pencere.addView(g, p)
-        gorunum = g; acilisMs = SystemClock.elapsedRealtime()
+        gorunum = g; acilisMs = SystemClock.elapsedRealtime(); dokunuldu = false
         Kayitci.olay("perde", "acik" to true)
     }
 

@@ -60,6 +60,9 @@ object Bekci {
         c.startActivity(c.packageManager.getLaunchIntentForPackage(paket)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess
 
+    /** ZLink'in kendi baglanti sayfasi yerine ana ekrana doner. */
+    fun evAc(c: Context) = runCatching { c.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+
     private const val GIZLE = "hide_error_dialogs"
     const val GMS = "com.google.android.gms"
 }
@@ -92,8 +95,9 @@ object Karar {
         else -> null
     }
 
+    /** CarPlay zaten baglanmissa da acilir: uretici servisi kontakta ana ekrani onun onune getirir. */
     fun carplayAcilsin(k: Kontak, sonAcilan: String?, simdiMs: Long, geriVites: Boolean, arama: Boolean) =
-        !k.bagli && k.no != sonAcilan && simdiMs - k.basMs < 90_000 && !geriVites && !arama
+        k.no != sonAcilan && simdiMs - k.basMs < 90_000 && !geriVites && !arama
 
     /** Yolda kendiliginden kopan CarPlay yeniden baglanir; internet, yansitma ya da baska bir secim surerken karisilmaz. */
     fun yenidenBaglan(d: Durum.Ekran, deneme: Int) = deneme < 2 && !d.bagli && d.gecis == null && !d.yansitma && !d.wifiAcik && !d.internet && !d.gonderiliyor &&

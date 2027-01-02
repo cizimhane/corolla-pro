@@ -27,8 +27,17 @@ object Gecis {
         (0 until a.length()).map { a.getJSONObject(it).run { EsliTelefon(getString("a"), getString("n")) } }
     }.getOrDefault(emptyList())
 
-    private fun sakla(c: Context, l: List<EsliTelefon>) {
-        if (l.isNotEmpty()) tercih(c).edit().putString("telefonlar", JSONArray(l.map { JSONObject().put("a", it.adres).put("n", it.ad) }).toString()).apply()
+    /**
+     * Modulun yanitlarini fabrika Bluetooth uygulamasi da okudugu icin gelen liste eksik olabilir.
+     * Bu yuzden liste hic daralmaz, yeni gorulenler eklenir.
+     */
+    fun birlestir(eski: List<EsliTelefon>, yeni: List<EsliTelefon>): List<EsliTelefon> =
+        eski.map { e -> yeni.firstOrNull { it.adres == e.adres }?.let { if (it.ad.isBlank() || it.ad == "Telefon") e else it } ?: e } + yeni.filter { y -> eski.none { it.adres == y.adres } }
+
+    @Synchronized
+    fun sakla(c: Context, gelen: List<EsliTelefon>) {
+        val eski = telefonlar(c); val l = birlestir(eski, gelen)
+        if (l != eski) tercih(c).edit().putString("telefonlar", JSONArray(l.map { JSONObject().put("a", it.adres).put("n", it.ad) }).toString()).apply()
     }
 
     /** Secilen telefon listedeyse o, degilse modulun ilk siradaki telefonu. */
@@ -40,8 +49,14 @@ object Gecis {
 
     fun yayinAdi(c: Context, ad: String) { if (Durum.akis.value.yayinAdi == ad) return; tercih(c).edit().putString("yayinAdi", ad).apply(); Durum.ekran { copy(yayinAdi = ad) } }
 
-    /** Ekran bir telefona baglaninca cagrilir; adresin kendisi degil ozeti saklanir. */
-    fun telefonBaglandi(c: Context, adres: String) { val i = Maske.iz(adres); if (tercih(c).getString("sonIz", null) != i) tercih(c).edit().putString("sonIz", i).apply() }
+    /** Modul bir telefona gercekten baglaninca cagrilir; CarPlay icin hep once bu telefon denenir. Bilgi yalnizca cihazda kalir. */
+    fun telefonBaglandi(c: Context, adres: String, ad: String) {
+        val i = Maske.iz(adres)
+        if (telefonlar(c).none { it.adres == adres }) { sakla(c, listOf(EsliTelefon(adres, ad.trim().ifEmpty { "iPhone" }))); Durum.ekran { copy(telefonSurum = telefonSurum + 1) } }
+        if (tercih(c).getString("sonIz", null) != i) tercih(c).edit().putString("sonIz", i).apply()
+    }
+
+    fun iptal() { is_?.cancel() }
 
     private fun aramada(c: Context) = (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_RINGTONE }
 
@@ -80,47 +95,42 @@ object Gecis {
                 // Tur degisince ZLink kendini yeniden baslatir; telefon ondan sonra cagrilir.
                 if (YansitmaYardimci.sec(c, false) { !Karar.kipYanlis(d().zlinkKip) }) delay(2_000)
             }
-            // ZLink'in telefonu dinlemeye baslamasi icin kisa sure; kontakta modul zaten kendisi baglanmayi dener.
-            bekle(if (kontakta) 5_000 else 1_000) { bulundu() || bagli() }
-            val adaylar = sira(telefonlar(c), tercih(c).getString("sonIz", null), seciliTelefon(c), Maske::iz)
-            val bilinen = adaylar.firstOrNull()
-            while (bilinen != null && deneme < 3 && !bulundu() && !bagli() && gecen() < 60_000) {
-                if (d().geriVites || aramada(c)) { delay(500); continue }
-                deneme++
-                // Ilk telefon yanit vermezse digeri denenir: arabada baska bir iPhone olabilir.
-                val t = adaylar[(deneme - 1) % adaylar.size]
-                Kayitci.olay("gecis_baglan", "deneme" to deneme, "telefon" to Maske.iz(t.adres), "ms" to gecen())
-                // Telefon zaten bagliysa ZLink gormeyebilir; ikinci denemede baglanti tazelenir.
-                if (deneme > 1) { BtModul.sessiz { kes() }; delay(1_000) }
-                if (!BtModul.sessiz { baglan(t.adres) }) break
-                bekle(if (deneme == 1) 6_500 else 9_000) { bulundu() || bagli() }
-            }
-            if (bilinen == null && !bulundu() && !bagli()) modul = BtModul.ac()
-            modul?.let { m ->
-                m.sor()
-                withTimeoutOrNull(1_500) { m.telefonlar.first { it.isNotEmpty() } }
-                delay(250)
-                sakla(c, m.telefonlar.value)
-                val t = hedef(m.telefonlar.value.ifEmpty { telefonlar(c) }, seciliTelefon(c))
-                while (t != null && deneme < 3 && !bulundu() && !bagli()) {
-                    if (d().geriVites || aramada(c) || m.durum.value == Bag.ARAMADA) { delay(1_000); if (gecen() > 60_000) break; continue }
-                    if (m.durum.value == Bag.BAGLANIYOR && bekle(5_000) { bulundu() || m.durum.value != Bag.BAGLANIYOR } && bulundu()) break
-                    if (m.durum.value == Bag.BAGLI) {
+            // Kontakta modul son telefonu kendisi cagirir; ona sure taninir.
+            bekle(if (kontakta) 9_000 else 600) { bulundu() || bagli() }
+            if (!bulundu() && !bagli()) modul = BtModul.ac()
+            modul?.let { m -> m.sor(); withTimeoutOrNull(1_200) { m.telefonlar.first { it.isNotEmpty() } }; delay(250); sakla(c, m.telefonlar.value) }
+            var bos = 0
+            while (deneme < 3 && !bulundu() && !bagli() && gecen() < 60_000) {
+                if (d().geriVites || aramada(c) || modul?.durum?.value == Bag.ARAMADA) { delay(500); continue }
+                val l = sira(telefonlar(c), tercih(c).getString("sonIz", null), seciliTelefon(c), Maske::iz)
+                if (l.isEmpty()) { if (++bos > 5) break; modul?.sor(); delay(900); modul?.let { sakla(c, it.telefonlar.value) }; continue }
+                modul?.let { m ->
+                    // Telefon o sirada kendisi baglaniyorsa araya girilmez.
+                    if (m.durum.value == Bag.BAGLANIYOR) bekle(6_000) { bulundu() || bagli() || m.durum.value != Bag.BAGLANIYOR }
+                    if (m.durum.value == Bag.BAGLI && !bekle(3_500) { bulundu() || bagli() }) {
                         // Telefon bagli ama ZLink gormediyse baglanti tazelenir.
-                        if (bekle(2_500) { bulundu() || bagli() }) break
-                        m.kes(); bekle(2_500) { m.durum.value == Bag.KOPUK }; delay(400)
+                        m.kes(); bekle(2_000) { m.durum.value == Bag.KOPUK }; delay(600)
                     }
-                    deneme++
-                    Kayitci.olay("gecis_baglan", "deneme" to deneme, "telefon" to Maske.iz(t.adres), "ms" to gecen())
-                    m.baglan(t.adres)
-                    bekle(9_000) { bulundu() || bagli() }
                 }
+                if (bulundu() || bagli()) break
+                // Ilk iki deneme gercekten en son baglanan telefona; arabada baska iPhone varsa ucuncude o denenir.
+                val t = l[if (deneme < 2) 0 else 1 % l.size]
+                deneme++
+                Kayitci.olay("gecis_baglan", "deneme" to deneme, "telefon" to Maske.iz(t.adres), "ms" to gecen(), "durum" to modul?.durum?.value?.name)
+                val m = modul
+                if (m != null) { m.durum.value = Bag.BILINMIYOR; m.baglan(t.adres) } else if (!BtModul.sessiz { baglan(t.adres) }) break
+                val an = gecen()
+                bekle(10_000) { bulundu() || bagli() || (gecen() - an > 1_500 && m?.durum?.value == Bag.KOPUK) }
+                if (!bulundu() && !bagli()) delay(800)
             }
-            val oldu = bekle(if (bulundu()) 20_000 else if (deneme == 0) 15_000 else 1_000) { bagli() }
-            Kayitci.olay("gecis_carplay", "oldu" to oldu, "ms" to gecen(), "wifiMs" to wifiMs, "deneme" to deneme, "modul" to (modul != null), "kontakta" to kontakta, "esli" to (modul?.telefonlar?.value?.size ?: -1))
+            val oldu = bekle(if (bulundu()) 20_000 else 1_500) { bagli() }
+            Kayitci.olay("gecis_carplay", "oldu" to oldu, "ms" to gecen(), "wifiMs" to wifiMs, "deneme" to deneme, "modul" to (modul != null), "kontakta" to kontakta, "liste" to telefonlar(c).size, "durum" to modul?.durum?.value?.name)
             Durum.ekran { copy(gecisOlmadi = !oldu) }
+            // Baglanamadiysa ZLink'in bekleme sayfasinda birakmaz; ana ekranda ne yapilacagi yazar.
+            if (!oldu && d().zlinkOnde && !d().geriVites && !d().arama) { Bekci.evAc(c); delay(500) }
         } finally {
-            modul?.kapat()
+            val m = modul
+            if (m != null) { m.kapat(); BtModul.sessiz { sorDurum() } }
             Durum.ekran { if (gecis == Yon.CARPLAY) copy(gecis = null) else this }
         }
     }

@@ -26,7 +26,15 @@ public class TWUtil {
     public int start() { return 0; }
     public int stop() { return 0; }
     public int close() { h.clear(); return 0; }
-    public void addHandler(String ad, Handler x) { h.put(ad, x); }
+    public void addHandler(String ad, Handler x) { h.put(ad, x); if (ad.equals("CorollaProRadyo")) direksiyon(""); if (kanal == 8) listeSorusu = 0; }
+    /** Aractaki gibi: ilk listede yalnizca eski telefon gelir, digerini fabrika uygulamasi okumus olur. */
+    private int listeSorusu = 0;
+    private void direksiyon(String son) {
+        String v = son;
+        try { v = String.valueOf(Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, "debug.corolla.tus")); } catch (Exception e) { }
+        if (!v.equals(son) && v.contains(",")) { String[] p = v.split(","); radyo(513, Integer.parseInt(p[0]), Integer.parseInt(p[1]), null); }
+        final String y = v; if (!h.isEmpty()) saat.postDelayed(() -> direksiyon(y), 300);
+    }
     public void removeHandler(String ad) { h.remove(ad); }
 
     private void yolla(long ms, int ne, int a, String adres, String ad) {
@@ -53,7 +61,7 @@ public class TWUtil {
         if (ne == 26 && hfp == 2) { yolla(40, 27, 0, "05334445566", "Burak Deneme"); yolla(50, 27, 1 | (1 << 24), "02125550011", null); yolla(60, 27, 2 | (3 << 24), "05321112233", "Ayşe Deneme"); }
         if (ne == 10 && a == 255) yolla(30, 11, arama, arama == 0 ? null : "05321112233", null);
         if (ne == 10 && a == 0) { arama = 0; yolla(50, 11, 0, null, null); }
-        if (ne == 3 && a == 3) { yolla(40, 4, 1, "001122AABBCC", "Deneme iPhone"); yolla(50, 4, 2, "001122AABBDD", "Eski telefon"); }
+        if (ne == 3 && a == 3) { if (listeSorusu++ > 0) yolla(40, 4, 1, "001122AABBCC", "Deneme iPhone"); yolla(50, 4, 2, "001122AABBDD", "Eski telefon"); }
         if (ne == 6 && a == 0) yolla(50, 7, 0, null, null);
         return 0;
     }
@@ -70,7 +78,7 @@ public class TWUtil {
         return 0;
     }
     public int write(int ne, int a, int b, Object x, Object y) {
-        android.util.Log.i("SahteModul", kanal + ":" + ne + "," + a + " metin");
+        android.util.Log.i("SahteModul", kanal + ":" + ne + "," + a + " metin " + (ne == 6 ? x : ""));
         if (ne == 10 && a == 3) { arama = 2; yolla(300, 11, 3, String.valueOf(x), null); yolla(2000, 11, 2, String.valueOf(x), null); }
         if (ne == 6 && a == 1 && "001122AABBCC".equals(x)) { yolla(50, 7, 1, null, null); yolla(1800, 7, 2, null, null); }
         return 0;

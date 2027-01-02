@@ -23,6 +23,8 @@ object Durum {
         val sonGonderim: Long = 0,
         val hata: String? = null,
         val apAcik: Boolean = false,
+        /** Servis baslamadan once kurulan CarPlay baglantisi icin gecmise bakildi mi? */
+        val gecmisTamam: Boolean = false,
         val wifiAcik: Boolean = false,
         val zlinkKip: String? = null,
         val gmsBozuk: Boolean = false,

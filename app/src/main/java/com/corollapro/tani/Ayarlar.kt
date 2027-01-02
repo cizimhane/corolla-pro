@@ -71,12 +71,34 @@ private fun Gorunum(p: Palet, gunduz: Boolean, secili: Tema, i: Islem) {
     GorunumEk(p, c)
 }
 
+/** Direksiyondaki ileri ve geri tuslari ekrandan ekrana farkli kod yolladigi icin bir kez tanitilabilir. */
+@Composable
+private fun DireksiyonTuslari(p: Palet, c: Context) {
+    val t by Radyo.tanitma.collectAsState()
+    DisposableEffect(Unit) { onDispose { Radyo.tanitma.value = 0 } }
+    Row(Modifier.fillMaxWidth().heightIn(min = 108.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 24.dp)) {
+            Yz("Direksiyon tuşları", 30, p.yazi, FontWeight.Medium); Spacer(Modifier.height(4.dp))
+            Yz(when (t) { 1 -> "Direksiyondaki ileri tuşuna bas."; 2 -> "Şimdi geri tuşuna bas."; 3 -> "Kaydedildi. Radyoda kanal değiştirir."; -1 -> "Tuş algılanmadı. Radyo çalarken yeniden dene."; else -> "Radyoda kanal değiştirmezse buradan tanıt." }, 24, if (t in 1..2) p.yazi else p.soluk, satir = 2)
+        }
+        YzDugme(if (t in 1..2) "Bekleniyor" else "Tanıt", p, acik = t !in 1..2) { if (!Radyo.hal.value.acik) Radyo.ac(c); Radyo.tuslariTanit(c) }
+    }
+}
+
 @Composable
 private fun GorunumEk(p: Palet, c: Context) {
     Spacer(Modifier.height(20.dp)); Yatay(p)
     val t = c.getSharedPreferences("tercih", Context.MODE_PRIVATE)
     var acilis by remember { mutableStateOf(t.getBoolean("acilis", true)) }
     Anahtar("Açılış ekranı", "Kontakta aracının farları yanarak açılır. CarPlay'i bekletmez.", acilis, p) { acilis = !acilis; t.edit().putBoolean("acilis", acilis).apply() }
+    val logo = remember { android.content.Intent().setClassName(YansitmaYardimci.ARAC_AYARLARI, "com.dofun.carsetting.activity.LogoActivity").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
+    if (remember { c.packageManager.resolveActivity(logo, 0)?.activityInfo?.exported == true }) {
+        Yatay(p)
+        Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 24.dp)) { Yz("Cihazın açılış logosu", 30, p.yazi, FontWeight.Medium); Spacer(Modifier.height(4.dp)); Yz("Ekran tamamen kapanıp açıldığında görünen logo. Üreticinin sayfasında seçilir.", 24, p.soluk, satir = 2) }
+            YzDugme("Seç", p) { runCatching { c.startActivity(logo) } }
+        }
+    }
     var gizli by remember { mutableIntStateOf(UygTercih.gizli(c).size) }
     if (gizli > 0) { Yatay(p); Spacer(Modifier.height(20.dp)); YzDugme("Gizlenen $gizli uygulamayı geri getir", p) { UygTercih.hepsiniGoster(c); gizli = 0 } }
 }
@@ -108,9 +130,11 @@ private fun Baglanti(d: Durum.Ekran, p: Palet, i: Islem) {
     Secenek("CarPlay'e öncelik ver", "Açıkken uygulama arka planda en az işi yapar.", p, Oncelik.acik(c)) { Oncelik.ayarla(c, it) }
     Secenek("Geri viteste müzik sürsün", "Ses, park sensörü duyulacak kadar kısılır.", p, Ses.acik(c)) { Ses.ayarla(c, it) }
     Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Yz("Ses yine kesilirse Ekran ayarları içinde Geri vites (Reverse) bölümüne gir, ses düzeyini (Reversing volume) en sağa çek.", 24, p.soluk, satir = 3, m = Modifier.weight(1f).padding(end = 24.dp))
+        Yz("Ses yine kesilirse Ekran ayarları'nı açıp bütün sekmeleri bir kez gez, sonra kaydı gönder.", 24, p.soluk, satir = 3, m = Modifier.weight(1f).padding(end = 24.dp))
         YzDugme("Ekran ayarları", p, tikla = i.ekranAyarlari)
     }
+    Yatay(p)
+    DireksiyonTuslari(p, c)
     Yatay(p)
     Secenek("Bağlanırken sade ekran", "ZLink'in bağlantı sayfası yerine aracın görünür.", p, Perde.acik(c)) { Perde.ayarla(c, it) }
     Secenek("Kontakta Wi-Fi'ı kapat", "Açık kalan Wi-Fi CarPlay'in bağlanmasını engeller.", p, Bekci.wifiKapatAcik(c)) { Bekci.wifiKapatAyarla(c, it) }

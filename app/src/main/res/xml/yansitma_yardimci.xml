@@ -7,4 +7,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/yansitma_yardimci"
     android:notificationTimeout="100"
-    android:packageNames="com.zjinnova.zlink,com.android.settings" />
+    android:packageNames="com.zjinnova.zlink,com.android.settings,com.dofun.carsetting" />

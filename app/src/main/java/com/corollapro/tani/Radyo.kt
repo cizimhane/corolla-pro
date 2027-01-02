@@ -1,6 +1,8 @@
 package com.corollapro.tani
 
 import android.content.Context
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -13,6 +15,7 @@ import com.corollapro.tani.RadyoKural.KAYNAK_ON
 import com.corollapro.tani.RadyoKural.ODAK
 import com.corollapro.tani.RadyoKural.RDS
 import com.corollapro.tani.RadyoKural.RDS_METIN
+import com.corollapro.tani.RadyoKural.TUS
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -42,6 +45,11 @@ object Radyo {
     private var kaybetti = false
     private var kesintiMs = -1L
     private val hafiza = sortedMapOf<Int, Istasyon>()
+    private var oturum: MediaSession? = null
+    private var tusMs = 0L
+
+    /** Direksiyon tuslarini tanitma adimi: 0 kapali, 1 ileri bekleniyor, 2 geri bekleniyor, 3 bitti, -1 tus gelmedi. */
+    val tanitma = MutableStateFlow(0)
 
     private fun p(c: Context) = c.getSharedPreferences("radyo", Context.MODE_PRIVATE)
 
@@ -79,11 +87,12 @@ object Radyo {
         istendi = true; geriAlma = 0; kaybetti = false; kesintiMs = -1; acilisMs = SystemClock.elapsedRealtime()
         yaz(KAYNAK_ON, 192, 1); yaz(KAYNAK, 1); yaz(DURUM, 255)
         hal.value = hal.value.copy(acik = true)
+        oturumAc(c.applicationContext)
         Kayitci.olay("radyo", "ac" to true)
     }
 
     fun kapat() {
-        istendi = false; aramaOncesi = false; kesintiMs = -1
+        istendi = false; aramaOncesi = false; kesintiMs = -1; oturumKapat()
         if (u == null) return
         yaz(KAYNAK_ON, 192, 129)
         hal.value = hal.value.copy(acik = false, araniyor = false)
@@ -103,6 +112,69 @@ object Radyo {
         else if (!Durum.akis.value.arama) aramaOncesi = false
     }
 
+    /** Geri viteste ana kart sesi kamera girisine alabilir; radyo caliyorsa kaynak yeniden secilir. */
+    fun geride() {
+        val c = uygulama ?: return
+        if (!hal.value.acik || !Ses.acik(c)) return
+        for (ms in listOf(400L, 1_500L)) is_.postDelayed({ if (Durum.akis.value.geriVites && !Durum.akis.value.arama && hal.value.acik) { yaz(KAYNAK_ON, 192, 1); yaz(KAYNAK, 1) } }, ms)
+    }
+
+    // --- Direksiyon tuslari ---
+    fun tuslariTanit(c: Context) {
+        if (!baglan(c)) return
+        tanitma.value = 1
+        is_.removeCallbacks(tanitmaSuresi); is_.postDelayed(tanitmaSuresi, 25_000)
+    }
+
+    private val tanitmaSuresi = Runnable { if (tanitma.value in 1..2) { Kayitci.olay("direksiyon", "tanitma" to "tus_gelmedi"); tanitma.value = -1 } }
+
+    /** Direksiyon tuslari radyo calarken ana karttan 513 mesajiyla gelir: uzun basista ilk sayi 2'dir. */
+    private fun tus(basis: Int, kod: Int) {
+        val c = uygulama ?: return
+        Kayitci.olay("direksiyon", "kod" to kod, "basis" to basis, "radyo" to hal.value.acik)
+        // Ses tuslari (1, 2) tanitilamaz; yanlislikla basilirsa ses ayari bozulmasin.
+        if (tanitma.value in 1..2) {
+            if (kod <= 2 || basis !in 1..2) return
+            val ileri = tanitma.value == 1
+            if (!ileri && kod == p(c).getInt("tusIleri", RadyoKural.TUS_ILERI)) return
+            p(c).edit().putInt(if (ileri) "tusIleri" else "tusGeri", kod).apply()
+            tanitma.value = if (ileri) 2 else 3
+            return
+        }
+        when (kod) {
+            p(c).getInt("tusIleri", RadyoKural.TUS_ILERI) -> tusla(true, basis == 2)
+            p(c).getInt("tusGeri", RadyoKural.TUS_GERI) -> tusla(false, basis == 2)
+        }
+    }
+
+    /** Ayni basis hem ana karttan hem Android'den gelebilir; tek sayilir. Uzun basis frekans arar. */
+    private fun tusla(ileri: Boolean, uzun: Boolean) {
+        val c = uygulama ?: return
+        val t = SystemClock.elapsedRealtime()
+        if (!hal.value.acik || Durum.akis.value.arama || t - tusMs < 350) return
+        tusMs = t
+        if (uzun) ara(c, ileri) else kanalDegis(c, ileri)
+    }
+
+    /** Radyo calarken Android'in medya tuslari da radyoya gelsin; radyo susunca birakilir. */
+    private fun oturumAc(c: Context) {
+        if (oturum != null) return
+        runCatching {
+            oturum = MediaSession(c, "CorollaRadyo").apply {
+                setCallback(object : MediaSession.Callback() {
+                    override fun onSkipToNext() = tusla(true, false)
+                    override fun onSkipToPrevious() = tusla(false, false)
+                    override fun onPause() = kapat()
+                    override fun onStop() = kapat()
+                }, is_)
+                setPlaybackState(PlaybackState.Builder().setActions(PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_STOP).setState(PlaybackState.STATE_PLAYING, 0, 1f).build())
+                isActive = true
+            }
+        }
+    }
+
+    private fun oturumKapat() { oturum?.let { runCatching { it.isActive = false; it.release() } }; oturum = null }
+
     /** Geri viteste ses kaynagi degistiyse vites cikinca radyo yeniden secilir. */
     fun geriBitti() { is_.postDelayed({ val c = uygulama; if (istendi && kaybetti && c != null && !mesgul()) { Kayitci.olay("radyo_dondu", "neden" to "geri_vites"); ac(c) } }, 1_000) }
 
@@ -115,7 +187,7 @@ object Radyo {
     }
 
     /** CarPlay, arama ya da baska bir ses basladiginda radyo geri istenmez. */
-    fun baskaSes() { if (istendi && !Durum.akis.value.arama) kesintiMs = SystemClock.elapsedRealtime(); istendi = false; if (hal.value.acik) hal.value = hal.value.copy(acik = false) }
+    fun baskaSes() { if (istendi && !Durum.akis.value.arama) kesintiMs = SystemClock.elapsedRealtime(); istendi = false; oturumKapat(); if (hal.value.acik) hal.value = hal.value.copy(acik = false) }
 
     fun git(c: Context, f: Int) { if (!hal.value.acik) ac(c); val k = f.coerceIn(8750, 10800); yaz(KANAL, 255, k); frekans(k) }
     fun adim(c: Context, yon: Int) { val f = hal.value.frekans; if (f > 0) git(c, RadyoKural.sonraki(f, yon)) }
@@ -174,6 +246,7 @@ object Radyo {
                 }
             }
             RDS -> ad(m.obj as? String)
+            TUS -> tus(m.arg1, m.arg2)
             RDS_METIN -> (m.obj as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { hal.value = hal.value.copy(metin = it) }
             ODAK, KAYNAK -> {
                 val radyoda = m.arg1 == 1
@@ -208,6 +281,9 @@ object RadyoKural {
 
     fun yaziyla(f: Int): String = if (f == 0) "--" else "${f / 100}.${(f % 100) / 10}"
 
+    const val TUS = 513
+    const val TUS_ILERI = 19
+    const val TUS_GERI = 21
     const val DURUM = 1025
     const val KANAL = 1026
     const val RDS = 1028
@@ -215,5 +291,5 @@ object RadyoKural {
     const val ODAK = 769
     const val KAYNAK = 40448
     const val KAYNAK_ON = 40465
-    val DINLENEN = listOf(ODAK, DURUM, KANAL, RDS, RDS_METIN, KAYNAK)
+    val DINLENEN = listOf(TUS, ODAK, DURUM, KANAL, RDS, RDS_METIN, KAYNAK)
 }

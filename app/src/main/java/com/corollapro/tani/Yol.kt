@@ -2,6 +2,7 @@ package com.corollapro.tani
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -82,6 +83,8 @@ object Yol {
         val izin: Boolean = true, val acik: Boolean = true,
         /** km/sa; null ise guvenilir GPS hizi yok. */
         val hiz: Int? = null, val rakim: Int? = null, val yon: Int? = null, val ornekMs: Long = -1,
+        /** Gorunen ve konum icin kullanilan uydu sayisi; GPS henuz yanit vermediyse null. */
+        val uydu: Int? = null, val kullanilan: Int = 0, val konumKapali: Boolean = false,
         val simdiki: Yolculuk = Yolculuk(), val gecmis: List<Yolculuk> = emptyList(), val sayacKm: Double = 0.0,
     )
 
@@ -92,6 +95,13 @@ object Yol {
     private var sonKayit = 0L
     private var yuklendi = false
     private var eksik = 0.0
+    private var uyduDinleyici: GnssStatus.Callback? = null
+    private var basMs = -1L
+    private var ilkKonumMs = -1L
+    private var sonIz = 0L
+    private var yardimMs = -1L
+    private var onceki: Location? = null
+    private var guc = 0
 
     private fun p(c: Context) = c.getSharedPreferences("yol", Context.MODE_PRIVATE)
     fun acik(c: Context) = p(c).getBoolean("acik", true)
@@ -137,12 +147,22 @@ object Yol {
             val h = is_ ?: Handler(HandlerThread("gps").apply { start() }.looper).also { is_ = it }
             val d = object : LocationListener {
                 override fun onLocationChanged(k: Location) = geldi(c.applicationContext, k)
-                override fun onProviderDisabled(s: String) { hal.value = hal.value.copy(hiz = null) }
-                override fun onProviderEnabled(s: String) = Unit
+                override fun onProviderDisabled(s: String) { hal.value = hal.value.copy(hiz = null, konumKapali = true) }
+                override fun onProviderEnabled(s: String) { hal.value = hal.value.copy(konumKapali = false) }
                 @Deprecated("") override fun onStatusChanged(s: String?, n: Int, b: android.os.Bundle?) = Unit
             }
             y.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, d, h.looper)
-            dinleyici = d
+            dinleyici = d; basMs = SystemClock.elapsedRealtime(); ilkKonumMs = -1; sonIz = basMs
+            val g = object : GnssStatus.Callback() {
+                override fun onSatelliteStatusChanged(s: GnssStatus) {
+                    val n = (0 until s.satelliteCount).count { s.getCn0DbHz(it) > 0f }
+                    guc = (0 until s.satelliteCount).maxOfOrNull { s.getCn0DbHz(it) }?.toInt() ?: 0
+                    val k = (0 until s.satelliteCount).count { s.usedInFix(it) }
+                    if (n != hal.value.uydu || k != hal.value.kullanilan) hal.value = hal.value.copy(uydu = n, kullanilan = k)
+                }
+            }
+            uyduDinleyici = g.takeIf { runCatching { y.registerGnssStatusCallback(it, h) }.getOrDefault(false) }
+            hal.value = hal.value.copy(konumKapali = !y.isProviderEnabled(LocationManager.GPS_PROVIDER))
             Kayitci.olay("gps", "acik" to true)
         }.onFailure { Kayitci.olay("gps", "hata" to it.toString().take(120)) }
     }
@@ -151,13 +171,42 @@ object Yol {
     fun dur(c: Context) {
         dinleyici?.let { runCatching { c.getSystemService(LocationManager::class.java).removeUpdates(it) } }
         dinleyici = null
-        hal.value = hal.value.copy(hiz = null)
+        uyduDinleyici?.let { runCatching { c.getSystemService(LocationManager::class.java).unregisterGnssStatusCallback(it) } }
+        uyduDinleyici = null
+        hal.value = hal.value.copy(hiz = null, uydu = null, kullanilan = 0)
+    }
+
+    /** Uydu durumu dakikada bir, konum bulununca bes dakikada bir kayda yazilir; konumun kendisi yazilmaz. */
+    fun izle() {
+        if (dinleyici == null) return
+        val t = SystemClock.elapsedRealtime()
+        if (t - sonIz < if (ilkKonumMs < 0) 60_000 else 300_000) return
+        sonIz = t
+        Kayitci.olay("gps", "uydu" to hal.value.uydu, "kullanilan" to hal.value.kullanilan, "enGucluDb" to guc, "konumVar" to (t - hal.value.ornekMs < 5_000 && hal.value.ornekMs > 0), "kapali" to hal.value.konumKapali)
+    }
+
+    /** Internet varken uydu bilgisi ve saat indirilir; sonraki acilista GPS cok daha cabuk konum bulur. */
+    fun yardim(c: Context) {
+        val t = SystemClock.elapsedRealtime()
+        if (yardimMs >= 0 && t - yardimMs < 3_600_000 || !Izinler.konum(c)) return
+        yardimMs = t
+        val y = c.getSystemService(LocationManager::class.java)
+        val l = listOf("force_time_injection", "force_psds_injection").map { k -> runCatching { y.sendExtraCommand(LocationManager.GPS_PROVIDER, k, null) }.getOrDefault(false) }
+        Kayitci.olay("gps", "yardim" to l.toString())
     }
 
     @Synchronized
     private fun geldi(c: Context, k: Location) {
         val simdi = SystemClock.elapsedRealtime()
-        if (!k.hasSpeed() || !k.hasAccuracy()) return
+        if (!k.hasAccuracy()) return
+        if (ilkKonumMs < 0) { ilkKonumMs = simdi; Kayitci.olay("gps", "ilkKonumSn" to (simdi - basMs) / 1000, "dogrulukM" to k.accuracy.toInt(), "hizVar" to k.hasSpeed()) }
+        // Bazi yongalar hizi vermez; o zaman iki konum arasindan hesaplanir.
+        val son = onceki; onceki = k
+        if (!k.hasSpeed()) {
+            val sn = son?.let { (k.elapsedRealtimeNanos - it.elapsedRealtimeNanos) / 1e9 } ?: return
+            if (sn !in 0.5..5.0) return
+            k.speed = (son.distanceTo(k) / sn).toFloat().let { if (it < 1f) 0f else it }
+        }
         eksik += sayac.ornek(k.elapsedRealtimeNanos / 1_000_000, System.currentTimeMillis(), k.speed.toDouble(), k.accuracy.toDouble(), k.latitude, k.longitude)
         val guvenilir = k.accuracy <= 40
         val km = (k.speed * 3.6).let { if (it < 2.9) 0 else Math.round(it).toInt() }

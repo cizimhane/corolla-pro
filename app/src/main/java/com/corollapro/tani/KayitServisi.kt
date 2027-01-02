@@ -41,10 +41,6 @@ class KayitServisi : Service() {
     private val sistem by lazy { SistemKaydi(
             this,
             { p -> if (!Izinler.kullanim(this)) ondeDegisti(p, null, SystemClock.elapsedRealtime(), System.currentTimeMillis()) },
-            { bagli, duvar ->
-                val an = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - duvar)
-                Durum.degistir(this) { if (an >= (simdiki?.basMs ?: 0)) carplay(bagli, an, "gecmis") }
-            },
             { paket ->
                 if (cokmeler.ekle(paket, SystemClock.elapsedRealtime()) && paket.startsWith(Bekci.GMS) && !Durum.akis.value.gmsBozuk) {
                     Kayitci.olay("bekci_gms", "paket" to paket)
@@ -69,6 +65,7 @@ class KayitServisi : Service() {
         Kayitci.olay("geri_vites", "geride" to geride, "kaynak" to kaynak)
         Durum.ekran { copy(geriVites = geride) }
         Ses.geriVites(this, kapsam, geride)
+        if (geride) Radyo.geride()
         if (!geride) Radyo.geriBitti()
     }
 
@@ -80,6 +77,22 @@ class KayitServisi : Service() {
         if (once == simdi) return
         Kayitci.olay("arama", "var" to simdi)
         if (simdi) Radyo.aramaBasladi() else Radyo.aramaBitti()
+    }
+
+    /** Servis baslamadan kurulmus CarPlay baglantisini taniyip ekranin "baglaniyor" demesini onler. */
+    private fun gecmiseBak() {
+        val g = SistemKaydi.anlik(this)
+        if (g != null) {
+            val an = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - g.second)
+            val once = Durum.akis.value
+            // Bu arada canli yayin geldiyse o gecerlidir.
+            if (g.first && !once.bagli) {
+                Kayitci.olay("carplay_zaten_bagli", "onceMs" to SystemClock.elapsedRealtime() - an)
+                Durum.degistir(this) { carplay(true, maxOf(an, simdiki?.basMs ?: an), "gecmis") }
+                carplayDegisti(true)
+            }
+        }
+        Durum.ekran { copy(gecmisTamam = true) }
     }
 
     /** CarPlay baglaninca arka plan isi azalir, kopunca olcum yazilir ve gerekirse yeniden baglanilir. */
@@ -138,6 +151,7 @@ class KayitServisi : Service() {
             INTERNET -> Gecis.baslat(this, kapsam, Yon.INTERNET, false)
             YANSIT -> Gecis.yansit(this, kapsam)
             TELEFONLAR -> Gecis.telefonlariTazele(this, kapsam)
+            IPTAL -> Gecis.iptal()
         }
         return START_STICKY
     }
@@ -157,6 +171,7 @@ class KayitServisi : Service() {
         if (kontak != null) yeniKontak() else Yol.yukle(this)
         Bekci.pencereleriUygula(this)
         agiDinle(); yayinlariDinle()
+        kapsam.launch(Dispatchers.IO) { gecmiseBak() }
         geri.basla()
         Ses.basla()
         perde.basla(kapsam)
@@ -170,9 +185,9 @@ class KayitServisi : Service() {
             }
         }
         kapsam.launch {
-            // GPS ve OBD, kontagin ilk saniyelerini CarPlay'e birakir.
-            delay(15_000)
-            Yol.basla(this@KayitServisi); Obd.kendiliginden(this@KayitServisi)
+            // GPS soguk acilista uzun surer, erken baslar; OBD kontagin ilk saniyelerini CarPlay'e birakir.
+            delay(4_000); Yol.basla(this@KayitServisi)
+            delay(11_000); Obd.kendiliginden(this@KayitServisi)
             Yakit.yukle(this@KayitServisi); Servis.yukle(this@KayitServisi)
             val yakin = Servis.hal.value.firstOrNull { it.yaklasti(if (Yol.sayacGirildi(this@KayitServisi)) Yol.hal.value.sayacKm else -1e9, System.currentTimeMillis()) }
             Durum.ekran { copy(bakimYakin = yakin?.tur?.ad) }
@@ -202,7 +217,7 @@ class KayitServisi : Service() {
     private fun yeniKontak() { Bekci.kontakBasi(this); Yol.yeniKontak(this) }
 
     private suspend fun nabizDongusu() {
-        while (true) { delay(if (Oncelik.simdi(this)) 30_000 else 10_000); nabiz()
+        while (true) { delay(if (Oncelik.simdi(this)) 30_000 else 10_000); nabiz(); Ses.ornekle(this); Yol.izle()
             sistem.hafiflet(Oncelik.simdi(this))
             // Kontak kapaninca surec aniden oldurulur; olcum bu yuzden surus boyunca da saklanir.
             if (Durum.akis.value.bagli) sayac.ozet(SystemClock.elapsedRealtime())?.takeIf { it.dakika >= 1 }?.let { Durum.surus(this, it) }
@@ -237,6 +252,7 @@ class KayitServisi : Service() {
                     else -> "diger"
                 }
                 Durum.ekran { copy(internet = internet) }
+                if (internet) Yol.yardim(this@KayitServisi)
                 "$n$internet$tur".let { if (it != son) { son = it; Kayitci.olay("ag_durum", "ag" to n.toString(), "tur" to tur, "internet" to internet) } }
             }
         }
@@ -330,9 +346,27 @@ class KayitServisi : Service() {
     @Synchronized
     private fun ondeDegisti(paket: String, ekran: String?, gecenMs: Long, duvarMs: Long) {
         if (paket != onPlan) Kayitci.olay("on_plan", "paket" to paket, "ekran" to ekran, "an" to Kayitci.zaman(duvarMs))
+        if (paket == YansitmaYardimci.ARAC_AYARLARI && onPlan != paket) ayarGezintisi()
         onPlan = paket
         Durum.ekran { copy(zlinkOnde = paket == ZLINK) }
         if (paket == ZLINK) Durum.degistir(this) { if (gecenMs >= (simdiki?.basMs ?: 0)) zlinkOnde(gecenMs) }
+    }
+
+    private var gezintiIsi: Job? = null
+
+    /** Uretici ayarlarinin sayfa adlari kayda yazilir; geri vites sesi gibi ayarlarin yeri boyle bulunur. Hicbir ayara dokunmaz. */
+    private fun ayarGezintisi() {
+        if (gezintiIsi?.isActive == true) return
+        gezintiIsi = kapsam.launch {
+            val y = YansitmaYardimci.hazirla(this@KayitServisi) ?: return@launch
+            val gorulen = HashSet<String>()
+            repeat(300) {
+                delay(1_000)
+                if (onPlan != YansitmaYardimci.ARAC_AYARLARI) return@launch
+                val m = y.metinler(YansitmaYardimci.ARAC_AYARLARI)
+                if (m.isNotEmpty() && gorulen.size < 40 && gorulen.add(m)) Kayitci.olay("arac_ayarlari", "yazilar" to m)
+            }
+        }
     }
 
     private suspend fun onPlanDongusu() {
@@ -388,6 +422,7 @@ class KayitServisi : Service() {
         const val INTERNET = "internet"
         const val TELEFONLAR = "telefonlar"
         const val YANSIT = "yansit"
+        const val IPTAL = "iptal"
 
         fun baslat(c: Context, neden: String, eylem: String? = null) {
             val i = Intent(c, KayitServisi::class.java).putExtra("neden", neden).setAction(eylem)

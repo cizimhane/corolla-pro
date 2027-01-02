@@ -110,6 +110,20 @@ yay PHONE_CALL_OFF; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; bak "arama bitince donu
 adb shell setprop sys.reverse.exit 1; yay ACTION_ZJ_PHONEFOUND; sleep 1.5; yay CONNECTED; sleep 2; bak "carplay gelince kalkiyor" "! perdevar"
 yay DISCONNECT; oku; grep -E '"perde"|geri_vites' $O/olay.txt | tee -a $S
 adb shell "log -p i -t wm_set_resumed_activity '[0,$P/.AnaSayfa,deneme]'"; sleep 1
+# Aractaki 2 Ocak hatasi: listede yanlis telefon varken dogru telefon modulun kaydindan ogrenilir ve o cagrilir
+adb shell "log -p d -t blink 'send_hfp_connect_status connect(1) addr(001122AABBCC) name(Deneme iPhone)'"; sleep 2
+adb shell input keyevent HOME; sleep 1; dokun CarPlay; sleep 7; cek 7e-baglaniyor
+bak "carplay dogru telefonu cagiriyor" "adb logcat -d -s SahteModul | grep '8:6,1 metin' | tail -1 | grep -q 001122AABBCC"
+on() { adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -q "$1"; }
+for n in $(seq 1 25); do on $P && break; sleep 3; done; sleep 1; cek 7f-baglanamadi
+bak "baglanamayinca zlink sayfasinda birakmiyor" "on $P && ekranda 'Telefon'"
+# CarPlay kontakta uygulamadan once baglandiysa taninir; ustune ekran cikmaz, CarPlay one gelir
+adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 6
+adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/durum.xml
+adb shell "log -p i -t zj 'AppEventsBroadcastSender: #Intent;action=com.zjinnova.zlink;S.phoneMode=carplay_wireless;S.status=CONNECTED;end'"; sleep 2
+adb shell am start -n $P/.AnaSayfa >/dev/null; sleep 6; cek 7g-zaten-bagli; oku
+bak "onceden kurulan carplay taniniyor" "grep -q carplay_zaten_bagli $O/olay.txt && ! perdevar && on zlink"
+yay DISCONNECT; sleep 1; adb shell input keyevent HOME; sleep 2
 # Surus: GPS hizi ve mesafesi, sahte OBD cihazi, dolum kaydi
 python3 araclar/sahte-elm.py & ELM=$!
 adb shell setprop debug.corolla.obd 10.0.2.2:35000
@@ -146,6 +160,8 @@ bak "radyo sayfasi aciliyor" "ekranda 'TRT FM' && ekranda 'Listeden çıkar|Kana
 dokun "102.2"; sleep 2; cek 7c-radyo-kanal
 adb shell input keyevent HOME; sleep 3; cek 7d-radyo-arkada
 bak "sayfadan cikinca radyo suruyor" "ekranda '102.2' && ! adb logcat -d -s SahteModul | grep -q '40465,192,129'"
+adb shell setprop debug.corolla.tus 1,19; sleep 2; bak "direksiyon ileri tusu kanal degistiriyor" "ekranda '88.8'"
+adb shell setprop debug.corolla.tus 1,21; sleep 2; bak "direksiyon geri tusu kanal degistiriyor" "ekranda '102.2'"
 dokun "Sonraki şarkı"; sleep 2; bak "ana ekran dugmesi kanal degistiriyor" "ekranda '88.8'"
 yay PHONE_CALL_ON; yay PHONE_RING_ON; sleep 1; yay MAIN_AUDIO_START; sleep 1; yay PHONE_RING_OFF; yay MAIN_AUDIO_STOP; sleep 1; bak "aramada radyo susuyor" "! ekranda '88.8'"
 yay PHONE_CALL_OFF; yay MAIN_AUDIO_START; yay MAIN_AUDIO_STOP; sleep 5; cek 7d-aramadan-sonra; bak "arama bitince radyo kendisi donuyor" "ekranda '88.8'"
@@ -154,6 +170,7 @@ yay MAIN_AUDIO_START; sleep 5; bak "carplay muzigi baslayinca radyo birakiyor" "
 yay MAIN_AUDIO_STOP; sleep 3; bak "carplay muzigi durunca radyo kendisi acilmiyor" "! ekranda '88.8'"
 # Geri viteste ses: ekran kisar, uygulama yariya kadar geri acar, sonra eski duzeye doner
 adb shell setprop debug.corolla.sessiz 1; geri START; sleep 5; oku; grep '"ses_geri"' $O/olay.txt | tail -4 | tee -a $S
+bak "geri viteste uc ses yolu da deneniyor" "[ $(grep -c ses_geri_adim $O/olay.txt) -ge 3 ]"
 bak "geri viteste ses geri aciliyor" "adb logcat -d -s SahteModul | grep -q '16:515,0,0' && adb logcat -d -s SahteModul | grep -q '16:515,1,20'"
 adb shell setprop debug.corolla.sessiz 0; geri STOP; sleep 3
 bak "geri vitesten sonra eski ses duzeyi" "adb logcat -d -s SahteModul | grep '16:515,1' | tail -1 | grep -q '515,1,24'"

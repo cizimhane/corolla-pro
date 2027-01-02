@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -43,6 +45,7 @@ class AnaSayfa : ComponentActivity() {
     private var surusBolum by mutableStateOf(SurusBolum.CANLI)
     private var telefonBolum by mutableStateOf(TelefonBolum.TUSLAR)
     private var acilis by mutableStateOf(false)
+    private var acilisHazir by mutableStateOf(false)
     private var izinSonrasi = Sayfa.EV
     private var izinGecildi = false
 
@@ -74,12 +77,13 @@ class AnaSayfa : ComponentActivity() {
             radyo = { sayfa = Sayfa.RADYO; if (Radyo.hal.value.acik) Radyo.tazele(this) else Radyo.ac(this) },
             bluetooth = { ac("com.tw.bt", "Bluetooth uygulaması bulunamadı.") },
             // Bu ekranda arac ayarlari (geri vites sesi, acilis logosu) Android'in degil ureticinin sayfasindadir.
-            ekranAyarlari = { if (!Bekci.ac(this, ARAC_AYARLARI)) runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } },
+            ekranAyarlari = { if (!Bekci.ac(this, YansitmaYardimci.ARAC_AYARLARI)) runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } },
             sayfa = { sayfa = it; if (it == Sayfa.AYARLAR) bolumSec(Bolum.GORUNUM); if (it == Sayfa.SURUS) surusBolumSec(SurusBolum.CANLI) },
             surusBolum = ::surusBolumSec,
             telefonBolum = { telefonBolum = it },
             konumIzni = { requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION), 7) },
             bilgi = { Bekci.uygulamaAyari(this, it) },
+            gecisIptal = { KayitServisi.baslat(this, "elle", KayitServisi.IPTAL) },
             bolum = ::bolumSec,
             uygulama = { ac(it, "Uygulama açılamadı."); sayfa = Sayfa.EV },
             uyari = ::uyari,
@@ -92,14 +96,19 @@ class AnaSayfa : ComponentActivity() {
             val b2 by Bakim.hal.collectAsState()
             TamOlcek {
                 AnaSayfaEkrani(d, tema, sayfa, bolum, surusBolum, telefonBolum, bildiri, izinSurum, onde, islem)
-                if (acilis) AcilisEkrani(d.geriVites || d.arama || d.bagli) { acilis = false }
+                if (acilis) AcilisEkrani(d.geriVites || d.arama, { acilisHazir = true }) { acilis = false }
                 b2.kod?.let { KodEkrani(it) { Bakim.vazgec() } }
             }
             LaunchedEffect(onde, d.kontaklar.lastOrNull()?.no, d.geriVites) {
-                if (onde && Izinler.anaEkranMi(this@AnaSayfa)) { delay(700); Bekci.carplayBaslat(this@AnaSayfa, Durum.akis.value) }
+                if (onde && Izinler.anaEkranMi(this@AnaSayfa)) {
+                    // Telefon bu sirada arkada baglanir; acilis yalnizca goruntuyu bir bucuk saniye bekletir.
+                    withTimeoutOrNull(1_500) { Durum.akis.first { it.gecmisTamam } }
+                    withTimeoutOrNull(2_500) { snapshotFlow { !acilis || acilisHazir }.first { it } }
+                    delay(50); Bekci.carplayBaslat(this@AnaSayfa, Durum.akis.value)
+                }
             }
             // Telefon kanali yalnizca sayfa gorunurken ve CarPlay yokken dinlenir.
-            LaunchedEffect(sayfa == Sayfa.TELEFON && onde && !d.bagli) { if (sayfa == Sayfa.TELEFON && onde && !d.bagli) Telefon.ac() else Telefon.birak() }
+            (sayfa == Sayfa.TELEFON && onde && !d.bagli && d.gecis == null).let { v -> LaunchedEffect(v) { if (v) Telefon.ac(this@AnaSayfa) else Telefon.birak() } }
             LaunchedEffect(sayfa, tema, onde) { if (onde && !acilis) { delay(5_000); goruntuAl() } }
             LaunchedEffect(bildiri) { if (bildiri != null) { delay(4000); bildiri = null } }
         }
@@ -107,7 +116,7 @@ class AnaSayfa : ComponentActivity() {
 
     private fun yonlendir(i: Intent) {
         val b = i.getStringExtra(BOLUM)?.let { ad -> Bolum.entries.firstOrNull { it.name == ad } }
-        if (b != null || i.component?.className?.endsWith(".AnaEkran") == true) { sayfa = Sayfa.AYARLAR; bolumSec(b ?: Bolum.BAGLANTI) }
+        if (b != null || i.component?.className?.endsWith(".AnaEkran") == true) { acilis = false; sayfa = Sayfa.AYARLAR; bolumSec(b ?: Bolum.BAGLANTI) }
     }
 
     private fun surusBolumSec(b: SurusBolum) { surusBolum = b; Yol.basla(this) }
@@ -121,8 +130,10 @@ class AnaSayfa : ComponentActivity() {
         if (t.getInt("acilisSayi", -1) == n.acilisSayisi && uyku - t.getLong("acilisUyku", 0) < 30_000) return
         t.edit().putInt("acilisSayi", n.acilisSayisi).putLong("acilisUyku", uyku).apply()
         val d = Durum.akis.value
-        if (!t.getBoolean("acilis", true) || sayfa != Sayfa.EV || d.bagli || d.geriVites || d.arama || !GeriVites.cikildi()) return
+        if (!t.getBoolean("acilis", true) || sayfa != Sayfa.EV || d.geriVites || d.arama || !GeriVites.cikildi()) return
+        acilisHazir = false
         acilis = Durum.kontakTaze(this, n)
+        Kayitci.olay("acilis", "gosterildi" to acilis)
     }
 
     /** Kendi sayfamizin gercek ekrandaki goruntusu, surum basina bir kez kayda eklenir. Telefon sayfasi alinmaz. */
@@ -193,7 +204,6 @@ class AnaSayfa : ComponentActivity() {
 
     companion object {
         const val BOLUM = "bolum"
-        private const val ARAC_AYARLARI = "com.dofun.carsetting"
         private const val ZLINK_YOK = "ZLink bu ekranda bulunamadı."
     }
 }
@@ -252,6 +262,7 @@ internal class Islem(
     val bluetooth: () -> Unit, val ekranAyarlari: () -> Unit, val radyoSayfa: ((Context) -> Unit) -> Unit, val sayfa: (Sayfa) -> Unit, val bolum: (Bolum) -> Unit,
     val uygulama: (String) -> Unit, val uyari: (Uyari) -> Unit, val tema: (Tema) -> Unit, val telefon: (String) -> Unit, val gonder: () -> Unit,
     val surusBolum: (SurusBolum) -> Unit, val telefonBolum: (TelefonBolum) -> Unit, val konumIzni: () -> Unit, val bilgi: (String) -> Unit,
+    val gecisIptal: () -> Unit,
 )
 
 /** Tasarim 720 birim yukseklige gore cizilir; sistem cubugu yer kaplarsa her sey ayni oranda kuculur. Yazi olcegi 1 sayilir. */
@@ -302,11 +313,13 @@ internal fun AnaSayfaEkrani(d: Durum.Ekran, tema: Tema, sayfa: Sayfa, bolum: Bol
 
 /** Farlari yanarak acilan karsilama; iki resim arasinda tek gecis oldugu icin ekrani yormaz. */
 @Composable
-private fun AcilisEkrani(kapat: Boolean, bitti: () -> Unit) {
+private fun AcilisEkrani(kapat: Boolean, hazir: () -> Unit, bitti: () -> Unit) {
     val far = remember { androidx.compose.animation.core.Animatable(0f) }; val perde = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(kapat) {
         if (kapat) { bitti(); return@LaunchedEffect }
-        delay(350); far.animateTo(1f, androidx.compose.animation.core.tween(550)); delay(900); perde.animateTo(0f, androidx.compose.animation.core.tween(350)); bitti()
+        delay(250); far.animateTo(1f, androidx.compose.animation.core.tween(450)); delay(800); hazir()
+        // CarPlay acilirsa bu sayfa arkada kalir; acilmazsa yumusakca ana ekrana gecer.
+        delay(700); perde.animateTo(0f, androidx.compose.animation.core.tween(300)); bitti()
     }
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = perde.value }.background(androidx.compose.ui.graphics.Color(0xFF0C0F12))) {
         for ((r, a) in listOf(R.drawable.baglaniyor_sonuk to 1f, R.drawable.baglaniyor to -1f)) androidx.compose.foundation.Image(
